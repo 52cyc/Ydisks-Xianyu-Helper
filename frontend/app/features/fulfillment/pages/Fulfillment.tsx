@@ -3,6 +3,7 @@ import {
   KeyRound,
   LoaderCircle,
   PackageSearch,
+  Pencil,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -10,7 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   createFulfillmentInstance,
   deleteFulfillmentInstance,
@@ -18,6 +19,7 @@ import {
   listFulfillmentOrders,
   purchaseFulfillmentOrder,
   refreshFulfillmentOrder,
+  updateFulfillmentInstance,
   type FulfillmentInstance,
   type FulfillmentInstanceInput,
   type FulfillmentOrder,
@@ -81,6 +83,12 @@ const Fulfillment: React.FC = () => {
     useState<FulfillmentInstanceInput>(emptyInstance);
   // showInstanceForm 控制货源实例表单的渐进展开。
   const [showInstanceForm, setShowInstanceForm] = useState(false);
+  // editingInstanceID、setEditingInstanceID 记录待更新的稳定实例 ID，空值时创建新实例。
+  const [editingInstanceID, setEditingInstanceID] = useState<number | null>(null);
+  // instanceSave 保存当前表单提交的控制器，同步拦截重复提交并在离开页面时取消等待。
+  const instanceSave = useRef<AbortController | null>(null);
+  // instanceHeading 指向展开后的表单标题，便于从列表跳转并聚焦。
+  const instanceHeading = useRef<HTMLHeadingElement>(null);
   // showPurchaseForm 控制手动采购表单的渐进展开。
   const [showPurchaseForm, setShowPurchaseForm] = useState(false);
   // purchaseInstanceID 是手动采购选择的货源实例。
@@ -123,27 +131,74 @@ const Fulfillment: React.FC = () => {
     [],
   );
 
-  /** submitInstance 保存受控的货源实例表单。 */
+  useEffect(
+    /* 当前回调在打开或切换表单时把焦点移到表单标题。 */ () => {
+      if (showInstanceForm) instanceHeading.current?.focus();
+    },
+    [showInstanceForm, editingInstanceID],
+  );
+
+  useEffect(/* 当前回调只在离开页面时放弃未完成的表单请求。 */ () => {
+    return /* 当前回调取消等待并让迟到响应失效。 */ () => instanceSave.current?.abort();
+  }, []);
+
+  /** openInstanceForm 以新建默认值或当前实例的非敏感配置开启表单。 */
+  const openInstanceForm = (instance?: FulfillmentInstance): void => {
+    if (instanceSave.current) return;
+    setEditingInstanceID(instance?.id ?? null);
+    setInstanceForm(instance ? {
+      name: instance.name,
+      provider: instance.provider,
+      base_url: instance.base_url,
+      merchant_user_id: instance.merchant_user_id,
+      api_key: "",
+      enabled: instance.enabled,
+      capabilities: instance.capabilities,
+    } : emptyInstance);
+    setMessage("");
+    setShowInstanceForm(true);
+  };
+
+  /** closeInstanceForm 关闭表单并清除未保存的配置和替换密钥。 */
+  const closeInstanceForm = (): void => {
+    setInstanceForm(emptyInstance);
+    setEditingInstanceID(null);
+    setShowInstanceForm(false);
+  };
+
+  /** submitInstance 按打开表单时绑定的实例保存，新密钥留空时保留原值。 */
   const submitInstance = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
+    if (busy || loading || instanceSave.current) return;
+    // controller 保证离开页面后不会应用这次请求的响应。
+    const controller = new AbortController();
+    instanceSave.current = controller;
     setBusy("instance");
     setMessage("");
     try {
-      await createFulfillmentInstance(instanceForm);
-      setInstanceForm(emptyInstance);
-      setShowInstanceForm(false);
+      // input 只携带用户主动输入的新密钥，编辑时空值由服务端解释为保留。
+      const input = { ...instanceForm, api_key: instanceForm.api_key?.trim() || undefined };
+      // saved 是服务端确认的货源配置，用其更新当前列表及批量上架选项。
+      const saved = editingInstanceID === null
+        ? await createFulfillmentInstance(input, controller.signal)
+        : await updateFulfillmentInstance(editingInstanceID, input, controller.signal);
+      if (controller.signal.aborted) return;
+      setInstances(/* current 是提交成功时页面持有的货源列表。 */ current => editingInstanceID === null
+        ? [saved, ...current]
+        : current.map(/* instance 是等待匹配已保存 ID 的列表项。 */ instance => instance.id === editingInstanceID ? saved : instance));
+      closeInstanceForm();
       setMessage("货源实例已保存");
-      await loadAll();
-    } catch (error /* error 是实例创建失败原因。 */) {
-      setMessage(error instanceof Error ? error.message : "货源实例保存失败");
+    } catch (error /* error 是实例保存失败原因。 */) {
+      if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : "货源实例保存失败");
     } finally {
-      setBusy("");
+      if (instanceSave.current === controller) instanceSave.current = null;
+      if (!controller.signal.aborted) setBusy("");
     }
   };
 
   /** removeInstance 删除一个未使用的货源实例。 */
   const removeInstance = async (instanceId: number): Promise<void> => {
-    if (!window.confirm("确定删除这个货源实例吗？")) return;
+    if (busy || loading || instanceSave.current || !window.confirm("确定删除这个货源实例吗？")) return;
     setBusy(`instance-${instanceId}`);
     try {
       await deleteFulfillmentInstance(instanceId);
@@ -157,6 +212,7 @@ const Fulfillment: React.FC = () => {
 
   /** refreshOrder 查询远程站的最新订单状态。 */
   const refreshOrder = async (externalOrderNo: string): Promise<void> => {
+    if (busy || loading || instanceSave.current) return;
     setBusy(`order-${externalOrderNo}`);
     try {
       await refreshFulfillmentOrder(externalOrderNo);
@@ -171,6 +227,7 @@ const Fulfillment: React.FC = () => {
   /** submitPurchase 提交一笔幂等手动采购，直充字段从 JSON 表单解析。 */
   const submitPurchase = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
+    if (busy || loading || instanceSave.current) return;
     setBusy("purchase");
     setMessage("");
     try {
@@ -225,10 +282,8 @@ const Fulfillment: React.FC = () => {
         </div>
         <button
           type="button"
-          onClick={
-            /* showInstanceFormHandler 展开货源实例表单。 */ () =>
-              setShowInstanceForm(true)
-          }
+          disabled={busy === "instance"}
+          onClick={/* 当前回调用空白表单开始添加货源。 */ () => openInstanceForm()}
           className="ios-btn-primary flex min-h-11 items-center justify-center gap-2 rounded-2xl px-5 py-3 font-bold"
         >
           <Plus className="h-5 w-5" /> 添加货源
@@ -251,30 +306,29 @@ const Fulfillment: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-lg font-extrabold text-slate-900">
-                新货源实例
+              <h3 ref={instanceHeading} tabIndex={-1} className="text-lg font-extrabold text-slate-900">
+                {editingInstanceID === null ? "新货源实例" : "编辑货源实例"}
               </h3>
               <p className="text-sm text-slate-500">
-                密钥保存后只显示“已配置”，不会再返回明文。
+                {editingInstanceID === null ? "密钥保存后只显示“已配置”。" : "密钥留空则沿用原值。修改协议请另建货源。"}
               </p>
             </div>
             <button
               type="button"
               aria-label="关闭货源表单"
-              onClick={
-                /* closeInstanceFormHandler 关闭实例表单。 */ () =>
-                  setShowInstanceForm(false)
-              }
+              disabled={busy === "instance"}
+              onClick={closeInstanceForm}
               className="min-h-11 min-w-11 rounded-xl p-3 hover:bg-slate-100"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
+          <fieldset disabled={busy === "instance"} className="grid gap-4 md:grid-cols-2">
             <label className="space-y-1.5 text-sm font-bold text-slate-700">
               货源协议 *
               <select
                 required
+                disabled={editingInstanceID !== null}
                 value={instanceForm.provider}
                 onChange={
                   /* providerChangeHandler 切换协议并设置对应的回调能力默认值。 */ (
@@ -350,9 +404,9 @@ const Fulfillment: React.FC = () => {
               />
             </label>
             <label className="space-y-1.5 text-sm font-bold text-slate-700">
-              {secretCredentialLabel(instanceForm.provider)} *
+              {secretCredentialLabel(instanceForm.provider)}{editingInstanceID === null ? " *" : ""}
               <input
-                required
+                required={editingInstanceID === null}
                 type="password"
                 autoComplete="new-password"
                 value={instanceForm.api_key ?? ""}
@@ -366,10 +420,22 @@ const Fulfillment: React.FC = () => {
                 className="ios-input w-full rounded-xl"
               />
             </label>
-          </div>
+            <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+              <input
+                type="checkbox"
+                checked={instanceForm.enabled}
+                onChange={/* event 提供是否启用此货源。 */ event => {
+                  // enabled 是用户设置的启用状态，影响选品与履约。
+                  const enabled = event.target.checked;
+                  setInstanceForm(/* current 是最新的受控表单。 */ current => ({ ...current, enabled }));
+                }}
+              />
+              启用货源
+            </label>
+          </fieldset>
           <div className="flex justify-end">
             <button
-              disabled={busy === "instance"}
+              disabled={Boolean(busy) || loading}
               className="ios-btn-primary min-h-11 rounded-xl px-5 py-2.5 font-bold disabled:opacity-60"
             >
               {busy === "instance" ? "正在保存…" : "保存实例"}
@@ -423,18 +489,30 @@ const Fulfillment: React.FC = () => {
                         : `未配置 ${secretCredentialLabel(instance.provider)}`}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    aria-label={`删除 ${instance.name}`}
-                    disabled={busy === `instance-${instance.id}`}
-                    onClick={
-                      /* deleteInstanceHandler 删除当前货源实例。 */ () =>
-                        void removeInstance(instance.id)
-                    }
-                    className="min-h-11 min-w-11 rounded-xl p-3 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="h-5 w-5" />
-                  </button>
+                  <div className="flex shrink-0 items-center">
+                    <button
+                      type="button"
+                      aria-label={`编辑 ${instance.name}`}
+                      title="编辑货源"
+                      disabled={Boolean(busy)}
+                      onClick={/* 当前回调用此实例的现有配置打开编辑表单。 */ () => openInstanceForm(instance)}
+                      className="min-h-11 min-w-11 rounded-xl p-3 text-slate-500 hover:bg-sky-50 hover:text-sky-700"
+                    >
+                      <Pencil className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`删除 ${instance.name}`}
+                      disabled={Boolean(busy)}
+                      onClick={
+                        /* deleteInstanceHandler 删除当前货源实例。 */ () =>
+                          void removeInstance(instance.id)
+                      }
+                      className="min-h-11 min-w-11 rounded-xl p-3 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-5 w-5" />
+                    </button>
+                  </div>
                 </div>
                 <div className="mt-4 rounded-xl bg-slate-50 px-3 py-2 font-mono text-xs text-slate-500">
                   {merchantCredentialLabel(instance.provider)}:{" "}

@@ -1,5 +1,5 @@
 /** AppRoute 表示认证后可通过浏览器地址直接访问的业务页面。 */
-export type AppRoute = 'dashboard' | 'accounts' | 'chat' | 'orders' | 'sales' | 'cards' | 'fulfillment' | 'items' | 'rules' | 'delivery-templates' | 'library' | 'notifications' | 'logs' | 'runtime-logs' | 'data-backup' | 'settings';
+export type AppRoute = 'dashboard' | 'accounts' | 'chat' | 'orders' | 'sales' | 'cards' | 'fulfillment' | 'items' | 'rules' | 'delivery-templates' | 'library' | 'notifications' | 'logs' | 'runtime-logs' | 'data-backup' | 'settings' | 'api-access';
 
 /** routeByPath 保存浏览器地址到业务路由标识的唯一映射，避免页面各自解析 URL。 */
 export const routeByPath: Readonly<Record<string, AppRoute>> = {
@@ -19,6 +19,7 @@ export const routeByPath: Readonly<Record<string, AppRoute>> = {
   '/app/runtime-logs': 'runtime-logs',
   '/app/data-backup': 'data-backup',
   '/app/settings': 'settings',
+  '/app/api-access': 'api-access',
 };
 
 /** pathByRoute 保存业务路由标识的规范 URL，所有应用内跳转都使用该映射。 */
@@ -28,3 +29,7 @@ export const pathByRoute: Readonly<Record<AppRoute, string>> = Object.fromEntrie
 
 /** routeFromLocation 从当前浏览器地址解析业务路由，未知地址安全回退到仪表盘。 */
 export const routeFromLocation = (): AppRoute => routeByPath[window.location.pathname] ?? 'dashboard';
+
+// 兼容应用壳既有导入路径：深链类型和解析器由 shared 层实现，feature 不从 app 反向导入。
+export type { ChatDeepLink } from '../../shared/browser/chatDeepLink';
+export { chatDeepLinkFromLocation } from '../../shared/browser/chatDeepLink';

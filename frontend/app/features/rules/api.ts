@@ -1,6 +1,7 @@
 import {
 AccountDetail,
 AgentReplyPayload,
+AgentReplyProtocol,
 AgentReplySettings,
 AgentReplyTestResult,
 AgentReplyTestStatus,
@@ -445,6 +446,7 @@ export interface AutomationRunIssue {
   /** action_cursor 表示动作游标。 */ action_cursor: number;
   /** sent_count 表示已发送数量。 */ sent_count: number;
   /** updated_at 表示最后更新时间。 */ updated_at: string;
+  /** rule_deleted 表示规则已随商品删除，此时只能终止。 */ rule_deleted: boolean;
 }
 
 export interface DeferredAutomationIssue {
@@ -497,6 +499,8 @@ type KeywordRowPayload = {
     image_url: string;
     /** 图片库图片主键；0 表示未使用。 */
     library_image_id: number;
+    /** 命中时是否通知人工客服；旧后端缺失时为 false。 */
+    notify_manual: boolean;
 };
 
 // normalizeKeywordExpressions 归一化服务端关键词表达式，并为历史单关键词响应提供回退值。
@@ -555,6 +559,7 @@ const normalizeKeywordRow = (item: any): KeywordRowPayload => {
         type: item?.type === 'image' ? 'image' : 'text',
         image_url: typeof item?.image_url === 'string' ? item.image_url : '',
         library_image_id: typeof item?.library_image_id === 'number' ? item.library_image_id : 0,
+        notify_manual: item?.notify_manual === true,
     };
 };
 
@@ -582,6 +587,7 @@ export const getReplyRules = async (cookieId?: string): Promise<ReplyRule[]> => 
         type: item.type === 'image' ? 'image' : 'text',
         image_url: item.image_url || '',
         library_image_id: item.library_image_id || 0,
+        notify_manual: item.notify_manual,
     }));
 };
 
@@ -639,6 +645,7 @@ export const updateReplyRule = async (rule: Partial<ReplyRule>, cookieId: string
         type,
         image_url: type === 'image' && !rule.library_image_id ? (rule.image_url || '') : '',
         library_image_id: type === 'image' ? (rule.library_image_id || 0) : 0,
+        notify_manual: rule.notify_manual === true,
     };
     return rule.id
         ? runContractRequest(/* signal 控制关键词规则更新请求的取消和超时。 */ signal => contractClient.PUT('/api/v1/reply-rules/{cid}/typed/{id}', { params: { path: { cid: cookieId, id: String(rule.id) } }, body: payload as never, signal }))
@@ -742,6 +749,9 @@ export const clearItemGreetingRecords = async (cookieID: string): Promise<Operat
 // AGENT_REPLY_TEST_STATUSES 是连接测试允许的诊断状态，未知值按不可达处理。
 const AGENT_REPLY_TEST_STATUSES: readonly AgentReplyTestStatus[] = ['ok', 'http_error', 'invalid_response', 'unreachable'];
 
+// AGENT_REPLY_PROTOCOLS 是允许的回复协议，未知值按历史默认 v1 处理。
+const AGENT_REPLY_PROTOCOLS: readonly AgentReplyProtocol[] = ['v1', 'openai', 'anthropic', 'dify', 'fastgpt'];
+
 // normalizeAgentReplySettings 把服务端配置 DTO 归一为 UI 模型，缺失字段使用与后端一致的默认值。
 const normalizeAgentReplySettings = (raw: unknown, accountID: string): AgentReplySettings => {
   // dto 是待归一的原始配置对象。
@@ -753,6 +763,10 @@ const normalizeAgentReplySettings = (raw: unknown, accountID: string): AgentRepl
     token_configured: dto.token_configured === true,
     request_timeout_seconds: typeof dto.request_timeout_seconds === 'number' ? dto.request_timeout_seconds : 15,
     max_session_seconds: typeof dto.max_session_seconds === 'number' ? dto.max_session_seconds : 120,
+    order_context_enabled: dto.order_context_enabled === true,
+    protocol: AGENT_REPLY_PROTOCOLS.find(/* candidate 是允许的回复协议。 */ candidate => candidate === dto.protocol) ?? 'v1',
+    model: typeof dto.model === 'string' ? dto.model : '',
+    system_prompt: typeof dto.system_prompt === 'string' ? dto.system_prompt : '',
   };
 };
 
@@ -776,6 +790,10 @@ export const saveAgentReplySettings = async (accountID: string, payload: AgentRe
       endpoint_url: payload.endpoint_url,
       request_timeout_seconds: payload.request_timeout_seconds,
       max_session_seconds: payload.max_session_seconds,
+      order_context_enabled: payload.order_context_enabled,
+      protocol: payload.protocol,
+      model: payload.model,
+      system_prompt: payload.system_prompt,
       token: agentReplyTokenBody(payload),
     },
     signal,
@@ -788,7 +806,7 @@ export const testAgentReplyConnection = async (accountID: string, payload: Agent
   // response 保存连接测试接口的诊断响应。
   const response = await runContractRequest(/* signal 控制 Agent 连接测试的取消和超时。 */ signal => contractClient.POST('/api/v1/agent-replies/{cookie_id}/test', {
     params: { path: { cookie_id: accountID } },
-    body: { endpoint_url: payload.endpoint_url, request_timeout_seconds: payload.request_timeout_seconds, token: agentReplyTokenBody(payload) },
+    body: { endpoint_url: payload.endpoint_url, request_timeout_seconds: payload.request_timeout_seconds, protocol: payload.protocol, model: payload.model, token: agentReplyTokenBody(payload) },
     signal,
   }), options) as unknown;
   // dto 是待归一的诊断对象。

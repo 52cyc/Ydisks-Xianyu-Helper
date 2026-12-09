@@ -64,6 +64,12 @@ type Services struct {
 	orderReconciliationRecovery *orderapp.ReconciliationRecoveryCoordinator
 	// itemSinglePublish 是仅负责单商品发布用例的纯应用服务。
 	itemSinglePublish *itemapp.Service
+	// itemPlatformLifecycle 是商品平台下架等生命周期写操作应用服务。
+	itemPlatformLifecycle *itemapp.PlatformLifecycleService
+	// itemStock 是商品库存读取与修改应用服务。
+	itemStock *itemapp.ItemStockService
+	// itemAutoRelist 是售出后自动上架应用服务，仅供运行时付款事件回调使用。
+	itemAutoRelist *itemapp.AutoRelistService
 	// itemBatchCoordinator 是商品批量发布 worker、恢复扫描和关闭等待的生命周期拥有者。
 	itemBatchCoordinator *itemapp.BatchWorkerCoordinator
 	// itemBatchPreview 是商品批量发布表格预检应用服务。
@@ -100,6 +106,8 @@ type Services struct {
 	accountProfile *accountapp.ProfileService
 	// accountLongLogin 是账号长登录设置应用服务。
 	accountLongLogin *accountapp.LongLoginService
+	// credentialVerification 是续期安全验证用例：归属校验、一次性取走验证地址并创建人工验证会话。
+	credentialVerification *accountapp.CredentialVerificationService
 	// accountSettings 是账号设置、登录信息、启停和暂停应用服务。
 	accountSettings *accountapp.SettingsService
 	// accountRuntime 是账号凭证写回后的运行时同步与状态快照应用服务。
@@ -197,6 +205,8 @@ type Dependencies struct {
 	LongLoginClient func() adapter.LongLoginClient
 	// QRLogin 提供二维码生成、轮询和风控完成的底层平台能力。
 	QRLogin adapter.QRLoginService
+	// PendingVerifications 是与续期调度器共享的待验证登记表；为空时装配一个仅本服务可见的默认登记表。
+	PendingVerifications *accountapp.PendingVerificationRegistry
 	// UpdateRunningCookie 同步平台响应 Cookie 到账号运行时。
 	UpdateRunningCookie func(context.Context, string, string)
 	// SessionRecovery 处理平台会话失效后的账号恢复。
@@ -214,6 +224,7 @@ type settingsRuntimeTransport struct {
 }
 
 // Restart 使用进程生命周期 Context 重新创建账号实例，避免请求断开后留下半完成转换。
+// 设置用例的重启都来自用户启用账号或更新 Cookie，因此同时解除消息 Token 风控阻断。
 func (transport settingsRuntimeTransport) Restart(_ context.Context, accountID string) error {
 	// lifecycleCtx 是当前进程拥有的运行实例 Context；nil 表示组合根未正确启动。
 	lifecycleCtx := context.Context(nil)
@@ -223,7 +234,7 @@ func (transport settingsRuntimeTransport) Restart(_ context.Context, accountID s
 	if lifecycleCtx == nil {
 		return errors.New("账号运行时生命周期 Context 未初始化")
 	}
-	return transport.manager.Restart(lifecycleCtx, accountID)
+	return transport.manager.RestartForUser(lifecycleCtx, accountID)
 }
 
 // BeginStopping 建立账号停止 fencing，阻止其他运行时入口在停用转换中重新启动实例。
@@ -304,6 +315,15 @@ func (services *Services) RefreshRuntimeAccount(ctx context.Context, accountID s
 	return refreshErr
 }
 
+// RelistSoldItem 在 WebSocket 付款事件后按账号开关把已售商品重新上架。
+// 该入口只供进程组合期注入的运行时回调使用，不是 HTTP 用户接口；所有跳过与失败都只记日志。
+func (services *Services) RelistSoldItem(ctx context.Context, accountID, itemID, orderID string) {
+	if services == nil || services.itemAutoRelist == nil {
+		return
+	}
+	services.itemAutoRelist.HandlePaid(ctx, accountID, itemID, orderID)
+}
+
 // RecoverExpiredCredential 将已确认的会话失效转交给账号运行时恢复。
 func (services *Services) RecoverExpiredCredential(ctx context.Context, accountID string) bool {
 	return services != nil && services.accountRuntime != nil && services.accountRuntime.RecoverExpiredCredential(ctx, accountID)
@@ -324,6 +344,8 @@ type TransportPorts struct {
 	Orders                      *orderapp.ServiceSet
 	OrderRefreshJobs            *orderapp.RefreshJobService
 	ItemSinglePublish           *itemapp.Service
+	ItemPlatformLifecycle       *itemapp.PlatformLifecycleService
+	ItemStock                   *itemapp.ItemStockService
 	ItemBatchPreview            *itemapp.BatchPreviewService
 	ItemBatchManagement         *itemapp.BatchManagementService
 	ItemCategoryRecommendation  *itemapp.CategoryRecommendationService
@@ -343,6 +365,7 @@ type TransportPorts struct {
 	AccountDelete               *accountapp.DeleteService
 	AccountProfile              *accountapp.ProfileService
 	AccountLongLogin            *accountapp.LongLoginService
+	CredentialVerification      *accountapp.CredentialVerificationService
 	AccountSettings             *accountapp.SettingsService
 	AccountRuntime              *accountapp.RuntimeService
 	AccountSummaries            *accountapp.SummaryService
@@ -380,14 +403,14 @@ func (services *Services) TransportPorts() TransportPorts {
 		return TransportPorts{}
 	}
 	return TransportPorts{
-		Orders: services.orders, OrderRefreshJobs: services.orderRefreshJobs, ItemSinglePublish: services.itemSinglePublish,
+		Orders: services.orders, OrderRefreshJobs: services.orderRefreshJobs, ItemSinglePublish: services.itemSinglePublish, ItemPlatformLifecycle: services.itemPlatformLifecycle, ItemStock: services.itemStock,
 		ItemBatchPreview: services.itemBatchPreview, ItemBatchManagement: services.itemBatchManagement,
 		ItemCategoryRecommendation: services.itemCategoryRecommendation, ItemBatchPreviewPersistence: services.itemBatchPreviewPersistence,
 		ItemBatchLocalPublish: services.itemBatchLocalPublish, ItemSync: services.itemSync, ItemCatalog: services.itemCatalog,
 		ItemCatalogMutation: services.itemCatalogMutation, ItemLinkImport: services.itemLinkImport, ItemAISettings: services.itemAISettings, AccountLogin: services.accountLogin, QRLogin: services.qrLogin,
 		PlatformCredentials: services.platformCredentials, Authentication: services.authentication, LoginAudit: services.loginAudit,
 		PasswordLogin: services.passwordLogin, AccountDelete: services.accountDelete, AccountProfile: services.accountProfile,
-		AccountLongLogin: services.accountLongLogin, AccountSettings: services.accountSettings, AccountRuntime: services.accountRuntime,
+		AccountLongLogin: services.accountLongLogin, CredentialVerification: services.credentialVerification, AccountSettings: services.accountSettings, AccountRuntime: services.accountRuntime,
 		AccountSummaries: services.accountSummaries, AccountTasks: services.accountTasks, Chat: services.chat,
 		UncertainNotifications: services.uncertainNotifications, NotificationChannels: services.notificationChannels,
 		Analytics: services.analytics, AutomationIssues: services.automationIssues, AutomationAudit: services.automationAudit, AutomationRules: services.automationRules, DeliveryTemplates: services.deliveryTemplates,
@@ -433,13 +456,10 @@ func New(dependencies Dependencies) (*Services, error) {
 	if profileErr != nil {
 		return nil, fmt.Errorf("构造账号资料服务失败: %w", profileErr)
 	}
-	// accountLongLogin 由适配器承载平台调用、Cookie 快照合并和凭证写回。
-	accountLongLogin, longLoginErr := accountapp.NewLongLoginService(
-		accountRepository,
-		adapter.NewLongLoginAdapter(accountRepository, dependencies.LongLoginClient, dependencies.UpdateRunningCookie, dependencies.Logger),
-	)
-	if longLoginErr != nil {
-		return nil, fmt.Errorf("构造账号长登录服务失败: %w", longLoginErr)
+	// accountLongLogin、credentialVerification 分别是长登录用例与续期安全验证用例，装配细节见 buildAccountLoginServices。
+	accountLongLogin, credentialVerification, loginServicesErr := buildAccountLoginServices(accountRepository, dependencies)
+	if loginServicesErr != nil {
+		return nil, loginServicesErr
 	}
 	// settingsRuntime 将运行时启停绑定到协调器 Context，避免把请求 Context 错误当成账号实例生命周期。
 	settingsRuntime := accountapp.SettingsRuntime(settingsRuntimeTransport{manager: dependencies.Manager, lifecycleContext: dependencies.LifecycleContext})
@@ -520,6 +540,9 @@ func New(dependencies Dependencies) (*Services, error) {
 		orderRefreshJobs:            orderRefreshJobs,
 		orderReconciliationRecovery: dependencies.OrderReconciliationRecovery,
 		itemSinglePublish:           catalogServices.singlePublish,
+		itemPlatformLifecycle:       catalogServices.platformLifecycle,
+		itemStock:                   catalogServices.stock,
+		itemAutoRelist:              catalogServices.autoRelist,
 		itemBatchCoordinator:        batchServices.coordinator,
 		itemBatchPreview:            batchServices.preview,
 		itemBatchManagement:         batchServices.management,
@@ -541,6 +564,7 @@ func New(dependencies Dependencies) (*Services, error) {
 		accountDelete:          accountDelete,
 		accountProfile:         accountProfile,
 		accountLongLogin:       accountLongLogin,
+		credentialVerification: credentialVerification,
 		accountSettings:        accountSettings,
 		accountRuntime:         accountRuntime,
 		accountSummaries:       accountSummaries,
@@ -608,7 +632,7 @@ func buildOrderServices(dependencies Dependencies) (*orderapp.ServiceSet, *order
 	// 订单详情协调器由 RuntimeBundle 在自动发货与订单刷新启动前共同固定，避免两条路径绕过彼此的限流。
 	orderRuntime := adapter.NewOrderRuntimeAdapterWithOrderDetails(dependencies.OrderDependencies, dependencies.Manager, dependencies.Automation, dependencies.Notifier, dependencies.MTopClient, dependencies.UpdateRunningCookie, dependencies.SessionRecovery, dependencies.Logger, orderReconciliation, dependencies.OrderDetails, chatRefreshCallback)
 	// orderServices 保存应用层统一构造的订单业务服务集合。
-	orderServices := orderapp.NewServiceSet(orderRepository, orderRepository, orderRuntime, orderRuntime, dependencies.OrderDependencies.NewOrderRefreshJobRepository(), refreshOrderChunkSize)
+	orderServices := orderapp.NewServiceSet(orderRepository, orderRepository, orderRepository, orderRuntime, orderRuntime, orderRuntime, dependencies.OrderDependencies.NewOrderRefreshJobRepository(), refreshOrderChunkSize)
 	// orderRefreshRunner 是订单刷新后台 worker 与恢复扫描的生命周期拥有者。
 	orderRefreshRunner, orderRefreshRunnerErr := orderapp.NewRefreshJobRunner(
 		orderServices.RefreshJobs,

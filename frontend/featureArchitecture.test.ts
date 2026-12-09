@@ -77,6 +77,7 @@ const canonicalPageEntrypoints = [
   'app/features/rules/pages/Rules.tsx',
   'app/features/sales/pages/SalesStats.tsx',
   'app/features/session/pages/SessionGate.tsx',
+  'app/features/settings/pages/APIAccessTokensPage.tsx',
   'app/features/settings/pages/Settings.tsx',
 ];
 

@@ -1,0 +1,5 @@
+{"file":".trellis/tasks/12-09-merge-upstream-2e244a9c/research/conflicts.md","reason":"核对模拟合并冲突和迁移风险"}
+{"file":"docs/architecture/dependency-rules.md","reason":"保持模块边界"}
+{"file":"docs/architecture/comment-standard.md","reason":"检查新增声明的中文注释"}
+{"file":"docs/slider-captcha-frozen-spec.md","reason":"保护验证流程及调用方"}
+{"file":"docs/architecture/refactoring-master-plan.md","reason":"保留全部架构门禁"}

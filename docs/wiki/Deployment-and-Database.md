@@ -2,6 +2,12 @@
 
 [中文](部署与数据库.zh-CN) | English
 
+## Upgrading this fork
+
+Keep the existing Compose project, volumes, and `XIANYU_DATA_KEY`. For SQLite, continue using `compose.sqlite.yml`. Before upgrading, save a consistent database backup, the matching application version, configuration, uploads, and browser profiles. Store secrets privately. A database export alone cannot restore these files.
+
+This fork retains migrations 1–65 and applies upstream migrations 61–75 as 66–80. Do not change the Goose ledger manually or alternate between upstream and fork binaries on the same database. These instructions cover databases created by this fork. To roll back after migration, stop the service and restore the matching backup and binary together.
+
 ## Choose a database
 
 | Scenario | Recommendation | Reason |
@@ -12,6 +18,8 @@
 | Multiple users or long-running service | PostgreSQL / MySQL | Better suited to concurrency, backups, and independent operations. |
 
 All three databases run embedded migrations automatically at application startup. Connection precedence is `DATABASE_URL` > `-db-url` > `-db`. Back up a production database before upgrading it.
+
+> **MySQL 9.x**: the community server handles foreign keys in the SQL layer by default, and upstream bug [#121367](https://bugs.mysql.com/bug.php?id=121367) makes some multi-level cascade deletes skip rows. The application deletes the affected data itself when an account is removed and cleans up previously orphaned rule actions during upgrade, so no database setting needs to change. Deleting account rows by hand in the database is still affected.
 
 ## Docker + PostgreSQL (recommended)
 
@@ -28,13 +36,14 @@ All three databases run embedded migrations automatically at application startup
 
 Automatic renewal in Docker uses the Linux-native browser fingerprint detected by Chromium inside the container when requesting Xianyu. It does not skip silent renewal just because the host is Linux. The result still depends on the Xianyu response and account login state.
 
-The source service defaults to `-addr :59188` and listens on all interfaces. Docker Compose also defaults to `XIANYU_BIND_ADDRESS=0.0.0.0`. Desktop packages explicitly bind `127.0.0.1:59188`. Remote deployments must restrict the management port at the firewall, security group, or reverse proxy; `:59188` in source examples does not mean localhost-only.
+The source service defaults to `-addr :59188` and listens on all interfaces. Docker Compose also defaults to `XIANYU_BIND_ADDRESS=0.0.0.0`. Desktop packages explicitly bind `127.0.0.1:59188` unless [LAN access](#allow-lan-access-desktop-installers) is turned on. Remote deployments must restrict the management port at the firewall, security group, or reverse proxy; `:59188` in source examples does not mean localhost-only.
 
 ## Versions, images, and releases
 
 Git tags are the source of release versions. A release tag must use the `v1.2.3` format, point to a commit already included in `main`, and be the highest release-tag version in the repository (an older version tag is rejected so it cannot overwrite `latest`).
 
-After a release tag is pushed, `.github/workflows/release.yml` builds desktop packages and Docker images from that tag; it does not reuse artifacts built earlier from `main`. After build, Chromium launch, and `/health` checks pass, the `production-release` Environment still requires manual approval. Only after approval does the workflow create the GitHub Release, upload packages and `SHA256SUMS`, and update release image tags.
+After a release tag is pushed, `.github/workflows/release.yml` builds desktop packages and Docker images from that tag; it does not reuse artifacts built earlier from `main`. After build, Chromium launch, and `/health` checks pass, the `production-release` Environment still requires manual approval. Only after approval does the workflow create the GitHub Release, upload packages, per-platform CLI archives, the operator Skill and `SHA256SUMS`, and update release image tags.
+When the repository variable `NPM_PUBLISH=true` is set, the same version of the CLI is then published to npm (`@ydisks/ydxianyu-cli`).
 
 The GitHub Release body uses the short SHA and complete commit message (subject and body) of the tagged commit. It does not expand all history between tags. Re-running the same tag updates the body and replaces attachments.
 
@@ -65,7 +74,7 @@ On first install the Linux script writes a randomly generated `XIANYU_DATA_KEY` 
 
 Data and log locations are `C:\ProgramData\YdisksXianyuHelper` on Windows, `~/Library/Application Support/YdisksXianyuHelper` and `~/Library/Logs/YdisksXianyuHelper` on macOS, and `/var/lib/ydisks-xianyu-helper` and `/var/log/ydisks-xianyu-helper` on Linux. Select a CPU-matching arm64 or amd64 package on macOS. Install Linux packages on the same architecture as the host; the installer does not use QEMU.
 
-Local macOS packaging must build the frontend and three executables before calling the single packaging script. If runtime files are missing, the script prepares the matching driver, Chromium, and headless shell from the local Playwright cache:
+Local macOS packaging must build the frontend and four executables before calling the single packaging script. If runtime files are missing, the script prepares the matching driver, Chromium, and headless shell from the local Playwright cache:
 
 ```bash
 npm ci --prefix frontend
@@ -74,10 +83,23 @@ mkdir -p dist/macos/arm64
 go build -trimpath -ldflags='-s -w' -o dist/macos/arm64/xianyu-server ./cmd/server
 go build -trimpath -ldflags='-s -w' -o dist/macos/arm64/browser-install ./cmd/browser-install
 go build -trimpath -ldflags='-s -w' -o dist/macos/arm64/xianyu-tray ./cmd/tray
+go build -trimpath -ldflags='-s -w' -o dist/macos/arm64/ydxianyu-cli ./cmd/ydxianyu-cli
 packaging/macos/build-pkg.sh 0.0.0-local "$PWD/dist/macos" arm64
 ```
 
 For Intel macOS, replace `arm64` with `amd64` and prepare the matching x64 runtime. Without a signing identity, the result is an unsigned pkg and must not be represented as a signed distributable.
+
+## Allow LAN access (desktop installers)
+
+Desktop installs listen on `127.0.0.1:59188` only. To open the management page from other devices on the same network:
+
+1. Sign in, open System and AI, and turn on "Allow LAN access" (「允许局域网访问」). It is saved immediately.
+2. Restart the background service: Restart Service in the tray menu, or `sudo systemctl restart ydisks-xianyu-helper.service` on Linux.
+3. On another device open `http://<this-computer's-LAN-IP>:59188`.
+
+The connection is plain HTTP, so enable it only on a trusted network and use a strong password. Turning it off also takes effect after a restart. The switch is shown only by desktop installers; Docker and command-line deployments keep using `-addr`. The service stays local-only while no administrator exists.
+
+Firewalls: the Windows installer adds an inbound rule for TCP 59188 limited to the **Private** network profile, so on a network Windows classifies as Public you must change the network type or add a rule yourself. macOS may ask whether to accept incoming connections. On Linux, open the port in your own firewall if one is enabled.
 
 ## Desktop logs and operations
 

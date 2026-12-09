@@ -40,7 +40,7 @@ func TestLiveBufferConcurrentWrites(t *testing.T) {
 		writers.Add(1)
 		go func() {
 			defer writers.Done()
-			_, _ = buffer.Write([]byte(fmt.Sprintf("line-%d\n", index)))
+			_, _ = fmt.Fprintf(buffer, "line-%d\n", index)
 		}()
 	}
 	writers.Wait()

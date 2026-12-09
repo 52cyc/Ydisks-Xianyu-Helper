@@ -79,6 +79,7 @@ func (s *Server) collectItemLinks(responseWriter http.ResponseWriter, request *h
 		case errors.Is(collectErr, itemapp.ErrLinkImportInvalidAccount), errors.Is(collectErr, itemapp.ErrLinkImportNoSources), errors.Is(collectErr, itemapp.ErrLinkImportTooManySources):
 			writeErr(responseWriter, http.StatusBadRequest, collectErr.Error())
 		default:
+			logInternalFailure(request.Context(), http.StatusInternalServerError, collectErr)
 			writeErr(responseWriter, http.StatusInternalServerError, "商品链接采集失败")
 		}
 		return

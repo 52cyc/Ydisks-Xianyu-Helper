@@ -10,10 +10,10 @@ import (
 	"time"
 )
 
-const (
-	ItemEditDetailAPI = "https://h5api.m.goofish.com/h5/mtop.idle.pc.idleitem.editDetail/1.0/"
-	ItemEditAPI       = "https://h5api.m.goofish.com/h5/mtop.idle.pc.idleitem.edit/1.0/"
-)
+// ItemPriceEditor 是可选的商品页售价修改能力；测试替身无需实现即可保持兼容。
+type ItemPriceEditor interface {
+	UpdateItemPriceContext(ctx context.Context, cookiesStr, itemID string, priceCents int64) (ok bool, ret []string, updatedCookies string, err error)
+}
 
 // UpdateItemPriceContext 修改普通商品的商品页售价。多规格商品需要逐 SKU 映射，当前明确拒绝以避免误改。
 func (c *ClientImpl) UpdateItemPriceContext(ctx context.Context, cookiesStr, itemID string, priceCents int64) (bool, []string, string, error) {

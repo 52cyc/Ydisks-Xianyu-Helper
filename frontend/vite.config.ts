@@ -120,6 +120,21 @@ export default defineConfig({
           if (modulePath.includes('/app/features/fulfillment/components/CatalogBatchPanel.') || modulePath.includes('/app/features/fulfillment/catalogBatch.')) {
             return 'fulfillment-catalog-batch';
           }
+          // 模板导入和发布仅由素材页的独立弹窗触发，分片保留素材页下载预算。
+          if (
+            modulePath.includes('/app/features/library/components/TemplateImportDialog.') ||
+            modulePath.includes('/app/features/library/components/TemplatePublishDialog.') ||
+            modulePath.includes('/app/features/library/templateImport.')
+          ) {
+            return 'library-template-actions';
+          }
+          // 规则编辑的保存和配置归一化由同一分片承载，控制规则页主分片大小。
+          if (
+            modulePath.includes('/app/features/rules/ruleActions.') ||
+            modulePath.includes('/app/features/rules/utils.')
+          ) {
+            return 'rules-actions';
+          }
           // 规则安全确认和异常处置控件共用独立静态分片。
           if (
             modulePath.includes('/app/features/rules/components/AllItemsConfirmation.') ||
@@ -141,6 +156,13 @@ export default defineConfig({
             modulePath.includes('/app/features/rules/components/Toast.')
           ) {
             return 'rules-reply-controls';
+          }
+          // 求评价三段消息的编辑器与解析校验模型独立分片，避免模板池与 AI 配置表单挤占规则主页面预算。
+          if (
+            modulePath.includes('/app/features/rules/components/ReviewPlanEditor.') ||
+            modulePath.includes('/app/features/rules/reviewPlan.')
+          ) {
+            return 'rules-review-plan';
           }
           // 手动地点选择只在发布表单中使用，独立静态分片可控制商品页主分片预算并保留 feature 边界。
           if (

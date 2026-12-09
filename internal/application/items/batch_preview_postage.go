@@ -2,8 +2,8 @@ package items
 
 import "strings"
 
-// normalizePostageMode 将用户邮费模式映射为平台使用的稳定值。
-func normalizePostageMode(raw string) string {
+// NormalizePostageMode 将用户邮费模式映射为平台使用的稳定值。
+func NormalizePostageMode(raw string) string {
 	// value 保存归一化前的邮费模式文本。
 	value := strings.ToLower(strings.TrimSpace(raw))
 	switch value {

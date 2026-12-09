@@ -502,9 +502,10 @@ func (cards cardPayloads) texts() []string {
 		if strings.TrimSpace(card.Password) != "" {
 			// label 是密码字段的展示标签。
 			label := "卡密："
-			if card.Type == 3 || card.Type == 4 {
+			switch card.Type {
+			case 3, 4:
 				label = "兑换链接："
-			} else if card.Type == 2 || card.Type == 5 {
+			case 2, 5:
 				label = "兑换码："
 			}
 			parts = append(parts, label+strings.TrimSpace(card.Password))

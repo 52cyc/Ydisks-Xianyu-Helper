@@ -17,7 +17,7 @@ func errorString(err error) string {
 	return err.Error()
 }
 
-// reviewRequestRuleDue 根据订单发货时间、上次求评时间和规则上限判断本轮是否到期。
+// reviewRequestRuleDue 根据订单发货或确认收货时间、上次求评时间和规则上限判断本轮是否到期。
 func reviewRequestRuleDue(order db.Order, rule db.AutomationRule) bool {
 	// cfg 保存已应用兼容默认值的求评调度配置。
 	cfg := parseReviewRuleConfig(rule.ConfigJSON)
@@ -26,9 +26,18 @@ func reviewRequestRuleDue(order db.Order, rule db.AutomationRule) bool {
 	}
 	// baseRaw 保存本次计时起点的数据库时间文本。
 	baseRaw := firstNonEmpty(order.ShippedAt, order.UpdatedAt, order.CreatedAt)
-	// shippedAt 固定回溯基点为发货时间，防止停用规则后重新启用时补发积压求评。
-	shippedAt := parseDBTime(baseRaw)
-	if !shippedAt.IsZero() && time.Since(shippedAt) > time.Duration(cfg.effectiveLookbackHours())*time.Hour {
+	if cfg.Basis == reviewBasisCompleted {
+		if strings.TrimSpace(order.CompletedAt) == "" {
+			return false
+		}
+		baseRaw = order.CompletedAt
+	} else if !order.SystemShipped && strings.TrimSpace(order.CompletedAt) != "" {
+		// 按发货计时的规则不处理仅因确认收货进入扫描范围的订单。
+		return false
+	}
+	// firstAt 固定首次计时起点，防止停用规则后重新启用时补发积压求评。
+	firstAt := parseDBTime(baseRaw)
+	if !firstAt.IsZero() && time.Since(firstAt) > time.Duration(cfg.effectiveLookbackHours())*time.Hour {
 		return false
 	}
 	// waitHours 表示从计时起点到本次求评的等待小时数。
@@ -45,9 +54,14 @@ func reviewRequestRuleDue(order db.Order, rule db.AutomationRule) bool {
 	return time.Since(base) >= time.Duration(waitHours)*time.Hour
 }
 
+// reviewBasisCompleted 表示按买家确认收货时间开始计时。
+const reviewBasisCompleted = "completed"
+
 // reviewRuleConfig 定义首次求评、重复求评与最大尝试次数。
 type reviewRuleConfig struct {
-	// AfterShippedHours 是首次求评距离发货的等待小时数。
+	// Basis 指定首次求评计时起点，默认按发货计时。
+	Basis string
+	// AfterShippedHours 是首次求评距离计时起点的等待小时数。
 	AfterShippedHours int
 	// RepeatIntervalHours 是重复求评的间隔小时数。
 	RepeatIntervalHours int
@@ -81,6 +95,10 @@ func parseReviewRuleConfig(raw string) reviewRuleConfig {
 	var values map[string]any
 	if json.Unmarshal([]byte(raw), &values) != nil {
 		return cfg
+	}
+	// basis 为计时起点，未知值沿用历史发货计时。
+	if basis, _ := values["basis"].(string); strings.TrimSpace(basis) == reviewBasisCompleted {
+		cfg.Basis = reviewBasisCompleted
 	}
 	// value 是新版规则配置的首次求评延迟小时数。
 	if value := intFromAny(values["after_shipped_hours"]); value > 0 {

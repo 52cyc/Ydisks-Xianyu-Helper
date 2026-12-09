@@ -41,8 +41,13 @@ export async function listFulfillmentInstances(): Promise<FulfillmentInstance[]>
 }
 
 /** createFulfillmentInstance 创建一个受支持协议的货源实例。 */
-export function createFulfillmentInstance(input: FulfillmentInstanceInput): Promise<FulfillmentInstance> {
-  return runContractRequest(/* signal 控制货源实例创建请求。 */ signal => contractClient.POST('/api/v1/fulfillment/instances', { body: input, signal }));
+export function createFulfillmentInstance(input: FulfillmentInstanceInput, signal?: AbortSignal): Promise<FulfillmentInstance> {
+  return runContractRequest(/* requestSignal 合并页面取消和请求超时。 */ requestSignal => contractClient.POST('/api/v1/fulfillment/instances', { body: input, signal: requestSignal }), { signal });
+}
+
+/** updateFulfillmentInstance 保存指定货源的配置，密钥留空时沿用服务端已有密钥。 */
+export function updateFulfillmentInstance(instanceId: number, input: FulfillmentInstanceInput, signal?: AbortSignal): Promise<FulfillmentInstance> {
+  return runContractRequest(/* requestSignal 合并页面取消和请求超时。 */ requestSignal => contractClient.PUT('/api/v1/fulfillment/instances/{instance_id}', { params: { path: { instance_id: instanceId } }, body: input, signal: requestSignal }), { signal });
 }
 
 /** deleteFulfillmentInstance 删除一个未被引用的货源实例。 */

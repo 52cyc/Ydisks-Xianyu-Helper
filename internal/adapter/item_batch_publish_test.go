@@ -24,7 +24,7 @@ func TestBatchRemotePublishFailureClassification(t *testing.T) {
 	// riskError 是平台明确要求用户完成安全验证的错误。
 	riskError := &mtop.RiskVerificationError{Ret: []string{"FAIL_SYS_USER_VALIDATE::请完成验证"}}
 	classified = classifyBatchRemotePublishError(riskError)
-	if classified != riskError || !ShouldStopBatchAfterPublishFailure(classified) {
+	if classified != riskError || !IsBatchAbortError(classified) {
 		t.Fatalf("风控错误分类异常: %T %v", classified, classified)
 	}
 	// transportError 是无法确认远端是否创建商品的传输失败。
@@ -33,7 +33,7 @@ func TestBatchRemotePublishFailureClassification(t *testing.T) {
 	uncertainError := classifyBatchRemotePublishError(transportError)
 	// uncertain 保存错误链中可阻止自动重试的类型断言结果。
 	var uncertain *itemapp.UncertainRemotePublishError
-	if !errors.As(uncertainError, &uncertain) || ShouldStopBatchAfterPublishFailure(uncertainError) {
+	if !errors.As(uncertainError, &uncertain) || IsBatchAbortError(uncertainError) {
 		t.Fatalf("传输失败分类异常: %T %v", uncertainError, uncertainError)
 	}
 }

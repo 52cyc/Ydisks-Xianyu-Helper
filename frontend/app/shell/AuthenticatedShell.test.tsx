@@ -79,6 +79,7 @@ describe('AuthenticatedShell 页面组合行为', /* 当前回调验证权限回
         isAdmin={false}
         onConfigureDelivery={/* configureTargetAction 接收商品规则目标。 */ () => undefined}
         onDeliveryTargetHandled={/* handledAction 表示规则目标已消费。 */ () => undefined}
+        onOpenChat={/* openChatAction 接收账号页请求进入聊天的账号标识。 */ () => undefined}
       />,
     );
 
@@ -97,6 +98,7 @@ describe('AuthenticatedShell 页面组合行为', /* 当前回调验证权限回
         isAdmin
         onConfigureDelivery={/* configureTargetAction 接收商品规则目标。 */ () => undefined}
         onDeliveryTargetHandled={/* handledAction 表示规则目标已消费。 */ () => undefined}
+        onOpenChat={/* openChatAction 接收账号页请求进入聊天的账号标识。 */ () => undefined}
       />,
     );
 
@@ -110,12 +112,12 @@ describe('AuthenticatedShell 页面组合行为', /* 当前回调验证权限回
     const AppContentComponent = appContentModule.AppContent;
     // adminView 是管理员访问实时日志路由的首次渲染结果。
     const adminView = render(
-      <AppContentComponent activeTab={route} isAdmin onConfigureDelivery={/* configureTargetAction 接收商品规则目标。 */ () => undefined} onDeliveryTargetHandled={/* handledAction 表示规则目标已消费。 */ () => undefined} />,
+      <AppContentComponent activeTab={route} onOpenChat={/* 日志路由不触发聊天跳转。 */ () => undefined} isAdmin onConfigureDelivery={/* configureTargetAction 接收商品规则目标。 */ () => undefined} onDeliveryTargetHandled={/* handledAction 表示规则目标已消费。 */ () => undefined} />,
     );
     await waitFor(/* liveLogsAssertion 等待管理员日志页懒加载完成。 */ () => expect(screen.getByTestId(pageID)).toBeTruthy());
     adminView.unmount();
     render(
-      <AppContentComponent activeTab={route} isAdmin={false} onConfigureDelivery={/* configureTargetAction 接收商品规则目标。 */ () => undefined} onDeliveryTargetHandled={/* handledAction 表示规则目标已消费。 */ () => undefined} />,
+      <AppContentComponent activeTab={route} onOpenChat={/* 日志路由不触发聊天跳转。 */ () => undefined} isAdmin={false} onConfigureDelivery={/* configureTargetAction 接收商品规则目标。 */ () => undefined} onDeliveryTargetHandled={/* handledAction 表示规则目标已消费。 */ () => undefined} />,
     );
     await waitFor(/* fallbackAssertion 等待非管理员回退到仪表盘。 */ () => expect(screen.getByTestId('dashboard-page')).toBeTruthy());
     expect(screen.queryByTestId(pageID)).toBeNull();
@@ -134,6 +136,7 @@ describe('AuthenticatedShell 页面组合行为', /* 当前回调验证权限回
         isAdmin={false}
         onConfigureDelivery={configureTarget}
         onDeliveryTargetHandled={/* handledAction 表示规则目标已消费。 */ () => undefined}
+        onOpenChat={/* openChatAction 接收账号页请求进入聊天的账号标识。 */ () => undefined}
       />,
     );
 
@@ -154,6 +157,7 @@ describe('AuthenticatedShell 页面组合行为', /* 当前回调验证权限回
         deliveryRuleTarget={target}
         onConfigureDelivery={/* configureTargetAction 接收商品规则目标。 */ () => undefined}
         onDeliveryTargetHandled={handledTarget}
+        onOpenChat={/* openChatAction 接收账号页请求进入聊天的账号标识。 */ () => undefined}
       />,
     );
     await waitFor(/* rulesAssertion 等待规则页面懒加载完成。 */ () => expect(screen.getByTestId('rules-page')).toBeTruthy());

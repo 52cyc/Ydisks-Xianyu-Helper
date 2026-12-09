@@ -26,8 +26,6 @@ const (
 	paidTaskOrderRepositoryUnavailable paidTaskOrderResolution = "order_repository_unavailable"
 	// paidTaskOrderNotFound 表示按账号和会话未找到可用的本地待发货订单。
 	paidTaskOrderNotFound paidTaskOrderResolution = "local_pending_order_not_found"
-	// paidTaskOrderResolved 表示已从本地待发货订单补齐订单号及商品事实。
-	paidTaskOrderResolved paidTaskOrderResolution = "resolved_from_local_pending_order"
 	// paidTaskOrderRecentResolved 表示已关联近期结束的订单，使简化重复事件能安全收口。
 	paidTaskOrderRecentResolved paidTaskOrderResolution = "resolved_from_recent_order"
 )
@@ -171,6 +169,10 @@ func (c *Center) prepareTask(ctx context.Context, task Task) (Task, error) {
 	// existing、err 分别保存当前本地订单事实和查询错误；查询不可用时继续按平台详情路径补全。
 	if existing, err := c.store.Orders.Get(ctx, task.OrderID); err == nil && existing != nil {
 		task = mergeOrderIntoTask(task, existing)
+		// 已结束的订单会被付款门禁拦截，重复付款推送无需再查平台详情。续跑仍需核验订单。
+		if task.TriggerType == TriggerOrderPaid && taskAutomationRunID(task) == 0 && paidDeliveryBlockedReason(existing) != "" {
+			return task, nil
+		}
 	}
 	needsDetail = needsDetail || task.TriggerType == TriggerOrderPaid && !paidOrderFactsComplete(task)
 	// fetcher 是构造期固定的订单详情查询器；执行过程中不允许替换依赖。
@@ -208,8 +210,8 @@ func (c *Center) prepareTask(ctx context.Context, task Task) (Task, error) {
 	if detail.Amount != "" {
 		task.Amount = detail.Amount
 	}
-	if detail.OrderStatus != "" {
-		task.OrderStatus = detail.OrderStatus
+	if strings.TrimSpace(detail.OrderStatus) != "" {
+		task.OrderStatus = db.NormalizeOrderStatus(strings.TrimSpace(detail.OrderStatus))
 	}
 	if detail.ReceiverName != "" {
 		task.ReceiverName = detail.ReceiverName

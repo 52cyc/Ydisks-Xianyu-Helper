@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"strconv"
 	"strings"
 	"time"
@@ -157,6 +158,8 @@ type centerDependencies struct {
 	apiFetcher APICardFetcher
 	// externalFulfillment 提供外部货源采购和查单能力。
 	externalFulfillment ExternalFulfillment
+	// reviewCopyGenerator 是构造期固定的 AI 好评文案生成器，可能为空。
+	reviewCopyGenerator ReviewCopyGenerator
 }
 
 // New 构造使用默认协议实现的自动化中心。
@@ -200,6 +203,7 @@ func NewWithDependencies(store *db.Store, senders SenderProvider, logger *slog.L
 			cookieSrc:            dependencies.CookieSource,
 			apiFetcher:           dependencies.APICardFetcher,
 			externalFulfillment:  dependencies.ExternalFulfillment,
+			reviewCopyGenerator:  dependencies.ReviewCopyGenerator,
 		},
 		logger: logger.With("subsys", "automation"),
 	}
@@ -261,6 +265,7 @@ func NewWithDependencies(store *db.Store, senders SenderProvider, logger *slog.L
 		preflightExternalFulfillment: center.preflightExternalDirectPayment,
 		audit:                        center.audit,
 		orderDetailAvailable:         func() bool { return center.dependencies.fetcher != nil },
+		resolveReviewCopy:            center.resolveReviewCopy,
 	}
 	return center
 }
@@ -540,161 +545,6 @@ func (c *Center) deferTaskWithError(ctx context.Context, task Task, dueAt int64,
 	})
 }
 
-// ManualFullDelivery 对已存在订单执行完整发货，和付款系统事件共用同一套
-// 订单详情补全、规格匹配、按购买数量发卡、确认发货逻辑。
-// ManualFullDelivery 封装ManualFull发货业务协调。
-func (c *Center) legacyManualFullDelivery(ctx context.Context, order *db.Order) (int, error) {
-	if c == nil || c.store == nil || order == nil {
-		return 0, fmt.Errorf("自动化中心未初始化或订单为空")
-	}
-	if strings.TrimSpace(order.OrderID) == "" {
-		return 0, fmt.Errorf("订单缺少订单ID")
-	}
-	// paused、until、err 用于本次流程后续判断的paused、until、err
-	paused, until, err := c.store.Cookies.IsPaused(ctx, order.CookieID)
-	if err != nil {
-		return 0, fmt.Errorf("读取账号暂停状态: %w", err)
-	}
-	if paused {
-		return 0, fmt.Errorf("账号暂停处理中，恢复时间 %d", until)
-	}
-	// enabled、err 用于本次流程后续判断的enabled、err
-	enabled, err := c.store.Cookies.Status(ctx, order.CookieID)
-	if err != nil {
-		return 0, fmt.Errorf("读取账号启用状态: %w", err)
-	}
-	if !enabled {
-		return 0, fmt.Errorf("账号已停用，无法执行完整发货")
-	}
-	if strings.TrimSpace(order.CookieID) == "" {
-		return 0, fmt.Errorf("订单缺少账号ID")
-	}
-	if strings.TrimSpace(order.ItemID) == "" {
-		return 0, fmt.Errorf("订单缺少商品ID，无法匹配自动化规则")
-	}
-	if strings.TrimSpace(order.ChatID) == "" || strings.TrimSpace(order.BuyerID) == "" {
-		return 0, fmt.Errorf("订单缺少 chat_id 或 buyer_id，无法发送卡券")
-	}
-	// task 用于本次流程后续判断的任务
-	task := Task{
-		Source:               "manual",
-		AccountID:            order.CookieID,
-		TriggerType:          TriggerOrderPaid,
-		ChatID:               order.ChatID,
-		OrderID:              order.OrderID,
-		ItemID:               order.ItemID,
-		BuyerID:              order.BuyerID,
-		SpecName:             order.SpecName,
-		SpecValue:            order.SpecValue,
-		Quantity:             order.Quantity,
-		Amount:               order.Amount,
-		OrderStatus:          order.OrderStatus,
-		ReceiverName:         order.ReceiverName,
-		ReceiverPhone:        order.ReceiverPhone,
-		ReceiverAddress:      order.ReceiverAddr,
-		ReceiverCity:         order.ReceiverCity,
-		ForceConfirmShipment: true,
-		Raw:                  map[string]any{"manual": true},
-	}
-	task, err = c.prepareTask(ctx, task)
-	if err != nil {
-		return 0, err
-	}
-	// rules、err 用于本次流程后续判断的rules、err
-	rules, err := c.rules.match(ctx, task)
-	if err != nil {
-		return 0, err
-	}
-	if len(rules) == 0 {
-		return 0, fmt.Errorf("未匹配到付款后自动发货规则")
-	}
-	// sent 用于本次流程后续判断的sent
-	sent := 0
-	// rule 表示当前遍历过程中的规则
-	for _, rule := range rules {
-		if !c.planner.hasMatchingSendCard(task, rule.Actions) {
-			continue
-		}
-		task.ActionPlan = c.planner.plan(task, c.planner.immediateManualActions(rule.Actions))
-		// rawTask 用于本次流程后续判断的原始任务
-		rawTask := task
-		rawTask.CookieStr = ""
-		// rawJSON 保存原始JSON，供恢复运行读取；marshalErr 表示快照序列化失败，失败时不能继续执行不可逆动作。
-		rawJSON, marshalErr := json.Marshal(rawTask)
-		if marshalErr != nil {
-			return 0, fmt.Errorf("保存完整发货运行快照: %w", marshalErr)
-		}
-		// runID、started、startErr 用于本次流程后续判断的运行ID、started、startErr
-		runID, started, startErr := c.store.Automation.TryStartRun(ctx, db.AutomationRun{
-			RuleID:         rule.ID,
-			CookieID:       task.AccountID,
-			ItemID:         task.ItemID,
-			OrderID:        task.OrderID,
-			BuyerID:        task.BuyerID,
-			ChatID:         task.ChatID,
-			TriggerType:    TriggerOrderPaid,
-			TriggerKey:     buildTriggerKey(task),
-			RawEventJSON:   string(rawJSON),
-			LeaseExpiresAt: time.Now().UTC().Add(5 * time.Minute).Unix(),
-		})
-		if startErr != nil {
-			return 0, startErr
-		}
-		if !started {
-			return 0, fmt.Errorf("该订单已自动或手动执行过完整发货；如仅需补记状态，请选择仅修改发货状态")
-		}
-		// run、getErr 用于本次流程后续判断的run、getErr
-		run, getErr := c.store.Automation.GetRun(ctx, runID)
-		if getErr != nil {
-			return 0, getErr
-		}
-		// n、deferred、err 用于本次流程后续判断的n、deferred、err
-		n, deferred, err := c.executeRunActions(ctx, task, rule.ID, run, task.ActionPlan, true)
-		if deferred {
-			return n, errors.New("手动完整发货不应进入延迟队列")
-		}
-		sent = n
-		if errors.Is(err, errAutomationNeedsReview) {
-			return sent, err
-		}
-		// status、errMsg 用于本次流程后续判断的status、errMsg
-		status, errMsg := "success", ""
-		if err != nil {
-			status, errMsg = "failed", err.Error()
-		}
-		// finishCtx、cancel 用于本次流程后续判断的finishCtx、cancel
-		finishCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		// finishErr 用于本次流程后续判断的finishErr
-		finishErr := c.store.Automation.FinishRun(finishCtx, runID, run.AttemptCount, status, sent, errMsg)
-		if finishErr != nil {
-			// reason 说明外部动作已经可能执行，但运行结果未能收口，必须禁止自动重放并转人工核对。
-			reason := "完整发货外部动作可能已执行，但运行结果保存失败，已停止自动重放，请人工核对: " + finishErr.Error()
-			// quarantineErr 保存把手动运行转为人工核对状态时的错误。
-			quarantineErr := c.store.Automation.QuarantineRunResult(finishCtx, runID, run.AttemptCount, sent, reason)
-			cancel()
-			if quarantineErr != nil {
-				return sent, errors.Join(
-					errAutomationNeedsReview,
-					fmt.Errorf("保存完整发货执行结果: %w", finishErr),
-					fmt.Errorf("保存完整发货人工核对状态: %w", quarantineErr),
-				)
-			}
-			return sent, errors.Join(errAutomationNeedsReview, fmt.Errorf("保存完整发货执行结果: %w", finishErr))
-		}
-		cancel()
-		if err != nil {
-			return sent, err
-		}
-		if n > 0 {
-			break
-		}
-	}
-	if sent == 0 {
-		return 0, fmt.Errorf("未匹配到订单规格对应的卡密动作")
-	}
-	return sent, nil
-}
-
 // executeRule 将规则执行委托给运行协调器，保持 Center 的兼容调用入口。
 func (c *Center) executeRule(ctx context.Context, task Task, rule db.AutomationRule) error {
 	return c.runs.executeRule(ctx, task, rule)
@@ -709,6 +559,17 @@ func (c *Center) executeRunActions(ctx context.Context, task Task, ruleID int64,
 // delay_override 字段时自动使用卡密上的默认延时。
 // actionDelaySeconds 封装动作延迟秒数业务协调。
 func (c *Center) actionDelaySeconds(ctx context.Context, action db.AutomationAction) (int, error) {
+	// delay 是不含随机上浮的固定延迟秒数；err 是卡密组读取失败原因。
+	delay, err := c.baseActionDelaySeconds(ctx, action)
+	if err != nil {
+		return 0, err
+	}
+	// 文本类动作在固定延迟上叠加随机上浮，模拟人工节奏；延迟任务写入后恢复执行不会重新抽取。
+	return delay + actionJitterSeconds(action, rand.IntN), nil
+}
+
+// baseActionDelaySeconds 返回不含随机上浮的动作延迟秒数。
+func (c *Center) baseActionDelaySeconds(ctx context.Context, action db.AutomationAction) (int, error) {
 	if action.ActionType == ActionSendTemplate {
 		return action.DelaySeconds, nil
 	}

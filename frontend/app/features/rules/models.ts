@@ -179,8 +179,7 @@ export interface Item {
 export type AutomationTriggerType =
   "order_created" | "order_paid" | "buyer_reviewed" | "review_missing_timeout";
 /** 由当前 feature adapter 归一后的 AutomationActionType UI 模型；不直接暴露 HTTP DTO。 */
-export type AutomationActionType =
-  "confirm_shipment" | "send_card" | "send_template" | "send_text" | "adjust_price";
+export type AutomationActionType = 'confirm_shipment' | 'send_card' | 'send_template' | 'send_text' | 'send_review_copy' | 'adjust_price';
 
 /** 发货模板中的一条顺序消息。 */
 export interface DeliveryTemplateMessage {
@@ -394,6 +393,8 @@ export interface ReplyRule {
   image_url?: string;
   /** 图片库图片主键；0 或缺省表示未使用图片库，与 image_url 互斥。 */
   library_image_id?: number;
+  /** 命中时是否通知人工客服，并让会话进入人工介入暂停窗口；缺省视为 false。 */
+  notify_manual?: boolean;
 }
 
 /** 由当前 feature adapter 归一后的 DefaultReply UI 模型；不直接暴露 HTTP DTO。 */
@@ -435,6 +436,9 @@ export interface ItemGreetingRule {
 /** Agent 访问令牌写入命令：retain 保留已保存令牌，replace 用新值替换，clear 清空。 */
 export type AgentReplyTokenAction = 'retain' | 'replace' | 'clear';
 
+/** Agent 回复协议：v1 是项目自定义的外部 Agent 协议；openai、anthropic 直接调用大模型接口。 */
+export type AgentReplyProtocol = 'v1' | 'openai' | 'anthropic' | 'dify' | 'fastgpt';
+
 /** 账号 Agent 回复配置的 UI 模型；访问令牌明文永远不会出现在其中，只有 token_configured。 */
 export interface AgentReplySettings {
   /** 配置所属账号标识。 */
@@ -449,6 +453,14 @@ export interface AgentReplySettings {
   request_timeout_seconds: number;
   /** 单轮对话总时长上限秒数。 */
   max_session_seconds: number;
+  /** message 事件是否携带买家在当前商品下的本地订单阶段；默认关闭。 */
+  order_context_enabled: boolean;
+  /** 回复协议；历史配置为 v1。 */
+  protocol: AgentReplyProtocol;
+  /** openai/anthropic 协议使用的模型标识；v1 忽略。 */
+  model: string;
+  /** openai/anthropic 协议使用的系统提示词，为空使用内置客服提示词；v1 忽略。 */
+  system_prompt: string;
 }
 
 /** 保存或测试 Agent 回复配置时提交的表单载荷；token_value 只在 token_action 为 replace 时有意义。 */
@@ -461,6 +473,14 @@ export interface AgentReplyPayload {
   request_timeout_seconds: number;
   /** 单轮对话总时长上限秒数。 */
   max_session_seconds: number;
+  /** 是否在 message 事件中携带买家订单阶段；连接测试不使用该字段。 */
+  order_context_enabled: boolean;
+  /** 回复协议。 */
+  protocol: AgentReplyProtocol;
+  /** 模型标识；连接测试使用，保存时一并提交。 */
+  model: string;
+  /** 系统提示词；连接测试不使用该字段。 */
+  system_prompt: string;
   /** 访问令牌写入命令。 */
   token_action: AgentReplyTokenAction;
   /** 新访问令牌明文，只存在于表单草稿和单次请求中。 */
@@ -656,6 +676,8 @@ export interface AutomationIssuesEnvelope {
     sent_count: number;
     /** 更新时间。 */
     updated_at: string;
+    /** 规则是否已随商品删除。 */
+    rule_deleted: boolean;
   }>;
   /** pending_tasks 是延迟自动化任务列表。 */
   pending_tasks?: Array<{

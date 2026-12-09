@@ -432,11 +432,6 @@ func IsCredentialExpiredError(err error) bool {
 	return mtop.IsSessionExpiredErr(err)
 }
 
-// ShouldStopBatchAfterPublishFailure 判断当前失败是否会让继续发布剩余商品产生账号或风控风险。
-func ShouldStopBatchAfterPublishFailure(err error) bool {
-	return IsSessionExpiredError(err) || mtop.IsRiskVerificationErr(err)
-}
-
 // classifyBatchRemotePublishError 区分平台明确拒绝与远端结果未知，避免确定性业务错误被禁止重试。
 func classifyBatchRemotePublishError(err error) error {
 	// publishErr 保存库存权限等可直接展示的确定性平台错误。
@@ -448,4 +443,10 @@ func classifyBatchRemotePublishError(err error) error {
 		return err
 	}
 	return &itemapp.UncertainRemotePublishError{Err: fmt.Errorf("远端发布调用失败且结果未知: %w", err)}
+}
+
+// IsBatchAbortError 判断批量发布遇到的错误是否必须终止本批次剩余明细：Session 失效、平台风控验证或
+// Token 刷新耗尽时继续发布只会加重风控，按 MTOP 频率约束立即停止；它只决定是否中止，不触发账号恢复。
+func IsBatchAbortError(err error) bool {
+	return mtop.IsSessionExpiredErr(err) || mtop.IsRiskVerificationErr(err) || mtop.IsMTopTokenExpiredErr(err)
 }

@@ -4,19 +4,27 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      /* 首帧前应用已保存的主题偏好，避免深色模式用户先看到白屏闪烁；失败时保持浅色。 */
+      try {
+        var pref = localStorage.getItem('ydisks.theme.v1');
+        var dark = pref === 'dark' || (pref !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) {}
+    </script>
     <title>Ydisks闲鱼助手 - 自动发货与管家系统</title>
     <meta name="description" content="Ydisks闲鱼助手 - 自动回复、自动发货、订单管理、AI智能议价一体化解决方案" />
-    <script type="module" crossorigin src="/static/assets/index-BV-XGqYn.js"></script>
+    <script type="module" crossorigin src="/static/assets/index-CIsKuQJy.js"></script>
     <link rel="modulepreload" crossorigin href="/static/assets/react-vendor-Bf9ELcll.js">
     <link rel="modulepreload" crossorigin href="/static/assets/vendor-MPw9mnqr.js">
-    <link rel="modulepreload" crossorigin href="/static/assets/chat-api-CI4DZSIq.js">
-    <link rel="modulepreload" crossorigin href="/static/assets/icons-vendor-D6_L3zCQ.js">
-    <link rel="modulepreload" crossorigin href="/static/assets/chat-items-C1AicAXH.js">
-    <link rel="modulepreload" crossorigin href="/static/assets/rules-reply-controls-BgcofBbZ.js">
-    <link rel="modulepreload" crossorigin href="/static/assets/rules-reply-editor-BxmgLcxt.js">
-    <link rel="modulepreload" crossorigin href="/static/assets/chat-runtime-BmAPh2l4.js">
+    <link rel="modulepreload" crossorigin href="/static/assets/chat-api-CSf8M4-g.js">
+    <link rel="modulepreload" crossorigin href="/static/assets/icons-vendor-a7ovdYew.js">
+    <link rel="modulepreload" crossorigin href="/static/assets/chat-items-Dx7Kbt-N.js">
+    <link rel="modulepreload" crossorigin href="/static/assets/rules-reply-controls-Cv_I4KRr.js">
+    <link rel="modulepreload" crossorigin href="/static/assets/rules-reply-editor-BpzgQmvt.js">
+    <link rel="modulepreload" crossorigin href="/static/assets/chat-runtime-CdfIm1Rr.js">
     <link rel="stylesheet" crossorigin href="/static/assets/vendor-DUblxfbA.css">
-    <link rel="stylesheet" crossorigin href="/static/assets/index-BZZzLnPJ.css">
+    <link rel="stylesheet" crossorigin href="/static/assets/index-Bbw5yMTn.css">
   </head>
   <body>
     <div id="root"></div>

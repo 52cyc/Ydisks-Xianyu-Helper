@@ -648,7 +648,7 @@ func recoveryNeedsSender(task Task, rule db.AutomationRule, cursor int) bool {
 		return false
 	}
 	switch actions[cursor].ActionType {
-	case ActionSendText, ActionSendCard, ActionSendTemplate:
+	case ActionSendText, ActionSendCard, ActionSendTemplate, ActionSendReviewCopy:
 		return true
 	default:
 		return false

@@ -6,6 +6,171 @@ info:
 servers:
   - url: /
 paths:
+  "/api/v1/access-tokens":
+    get:
+      operationId: getApiV1AccessTokens
+      summary: 列出当前用户的外部 API 访问令牌
+      security: [{cookieAuth: []}]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIAccessTokenListResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 需要浏览器登录会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: postApiV1AccessTokens
+      summary: 签发外部 API 访问令牌（明文只返回一次）
+      security: [{cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/APIAccessTokenCreateRequest'
+      responses:
+        '201':
+          description: 已签发；响应中的 token 仅展示一次
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIAccessTokenCreatedResponse'
+        '400':
+          description: 请求参数无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 需要浏览器登录会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/access-tokens/{token_id}":
+    delete:
+      operationId: deleteApiV1AccessTokensBytoken_id
+      summary: 撤销当前用户拥有的外部 API 访问令牌
+      security: [{cookieAuth: []}]
+      parameters:
+        - name: token_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: 已撤销
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 需要浏览器登录会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 令牌不存在或不属于当前用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/access-tokens/{token_id}/audit":
+    get:
+      operationId: getApiV1AccessTokensBytoken_idAudit
+      summary: 读取令牌最近 200 条写请求审计（保留 30 天）
+      security: [{cookieAuth: []}]
+      parameters:
+        - name: token_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIAccessTokenAuditResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 需要浏览器登录会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/token-info":
+    get:
+      operationId: getApiV1TokenInfo
+      summary: 外部令牌读取自身前缀、权限和写预算
+      security: [{bearerAuth: []}, {cookieAuth: []}]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APITokenInfoResponse'
+        '400':
+          description: 浏览器会话没有令牌信息
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   "/api/v1/account-tasks/{cid}":
     get:
       operationId: getApiV1AccountTasksBycid
@@ -16,7 +181,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -63,7 +228,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -117,7 +282,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -171,7 +336,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -213,7 +378,7 @@ paths:
     get:
       operationId: getApiV1Accounts
       summary: getApiV1Accounts
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -355,7 +520,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -851,6 +1016,67 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/accounts/{cid}/credential-verification":
+    post:
+      operationId: postApiV1AccountsBycidCredentialVerification
+      summary: postApiV1AccountsBycidCredentialVerification
+      description: 定时续期被闲鱼要求安全验证后，为账号所有者创建人工验证会话；返回的 session_id 沿用扫码登录的状态轮询与完成验证接口。没有待验证登记时返回 409（verification_expired），前端应回退到重新扫码授权。
+      parameters:
+          - name: cid
+            in: path
+            required: true
+            schema:
+              type: string
+      security: [{cookieAuth: []}]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialVerificationResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   "/api/v1/accounts/{cid}/remark":
     put:
       operationId: putApiV1AccountsBycidRemark
@@ -1017,7 +1243,7 @@ paths:
     get:
       operationId: getApiV1AccountsDetails
       summary: getApiV1AccountsDetails
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -1059,7 +1285,7 @@ paths:
     get:
       operationId: getApiV1AccountsRuntimeStatus
       summary: getApiV1AccountsRuntimeStatus
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -1659,7 +1885,7 @@ paths:
           in: query
           required: false
           schema: {type: integer, minimum: 1, maximum: 100}
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -1701,7 +1927,7 @@ paths:
     get:
       operationId: getApiV1AutomationIssues
       summary: getApiV1AutomationIssues
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -1749,7 +1975,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -1791,7 +2017,7 @@ paths:
     get:
       operationId: getApiV1DeliveryTemplates
       summary: getApiV1DeliveryTemplates
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -1811,7 +2037,7 @@ paths:
     post:
       operationId: postApiV1DeliveryTemplates
       summary: postApiV1DeliveryTemplates
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -1836,7 +2062,7 @@ paths:
     get:
       operationId: getApiV1DeliveryTemplatesBytemplate_id
       summary: getApiV1DeliveryTemplatesBytemplate_id
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       parameters:
         - name: template_id
           in: path
@@ -1863,7 +2089,7 @@ paths:
     put:
       operationId: putApiV1DeliveryTemplatesBytemplate_id
       summary: putApiV1DeliveryTemplatesBytemplate_id
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       parameters:
         - name: template_id
           in: path
@@ -1898,7 +2124,7 @@ paths:
     delete:
       operationId: deleteApiV1DeliveryTemplatesBytemplate_id
       summary: deleteApiV1DeliveryTemplatesBytemplate_id
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       parameters:
         - name: template_id
           in: path
@@ -1929,7 +2155,7 @@ paths:
     get:
       operationId: getApiV1AutomationRules
       summary: getApiV1AutomationRules
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       parameters:
         - name: page
           in: query
@@ -1995,7 +2221,7 @@ paths:
     post:
       operationId: postApiV1AutomationRules
       summary: postApiV1AutomationRules
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -2055,7 +2281,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -2102,7 +2328,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -2162,7 +2388,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -2384,6 +2610,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 卡密仍被自动化规则引用
           content:
             application/json:
               schema:
@@ -2838,7 +3070,7 @@ paths:
     get:
       operationId: getApiV1ChatItems
       summary: 查询个人会话中对方或当前账号的在售商品
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       parameters:
         - name: account_id
           in: query
@@ -3010,7 +3242,7 @@ paths:
     get:
       operationId: getApiV1ChatQuickReplies
       summary: getApiV1ChatQuickReplies
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       parameters:
         - name: account_id
           in: query
@@ -3079,7 +3311,7 @@ paths:
     get:
       operationId: getApiV1ChatBuyerNotesBybuyer_id
       summary: getApiV1ChatBuyerNotesBybuyer_id
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       parameters:
         - name: buyer_id
           in: path
@@ -3126,11 +3358,58 @@ paths:
         '401': {description: 统一错误响应, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
         '403': {description: 统一错误响应, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
         '500': {description: 统一错误响应, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+  "/api/v1/chat/manual-takeover/{cookie_id}":
+    put:
+      operationId: putApiV1ChatManualTakeoverBycookie_id
+      summary: 更新单账号人工介入暂停设置（不允许修改账号凭据）
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      parameters:
+        - name: cookie_id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatManualTakeoverUpdateRequest'
+      responses:
+        '200':
+          description: 人工介入设置已保存
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatManualTakeoverSettingsResponse'
+        '400':
+          description: 请求字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 令牌缺少 chat:takeover 权限或账号不属于当前用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 账号不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   "/api/v1/chat/messages":
     get:
       operationId: getApiV1ChatMessages
       summary: getApiV1ChatMessages
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       parameters:
         - name: account_id
           in: query
@@ -3192,7 +3471,7 @@ paths:
     post:
       operationId: postApiV1ChatMessages
       summary: postApiV1ChatMessages
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -3350,7 +3629,7 @@ paths:
     get:
       operationId: getApiV1ChatSessions
       summary: getApiV1ChatSessions
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       parameters:
         - name: account_id
           in: query
@@ -3461,7 +3740,7 @@ paths:
     get:
       operationId: getApiV1DefaultReplies
       summary: getApiV1DefaultReplies
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -3509,7 +3788,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -3556,7 +3835,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -3603,7 +3882,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -3651,7 +3930,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -3693,7 +3972,7 @@ paths:
     get:
       operationId: getApiV1DefaultRepliesList
       summary: getApiV1DefaultRepliesList
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -3735,7 +4014,7 @@ paths:
     get:
       operationId: getApiV1Items
       summary: getApiV1Items
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       parameters:
         - name: cookie_id
           in: query
@@ -3828,6 +4107,198 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/items/{cookie_id}/{item_id}/unpublish":
+    post:
+      operationId: postApiV1ItemsBycookie_idByitem_idUnpublish
+      summary: 将当前用户拥有的闲鱼商品下架（不删除商品）
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      parameters:
+        - name: cookie_id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: item_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: 平台确认下架且账号会话写回成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemPlatformLifecycleResponse'
+        '400':
+          description: 请求参数无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未认证或账号会话失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 令牌缺少 items:unpublish 权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 账号凭证或归属已变化
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 平台失败，或平台已下架但账号会话写回失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemPlatformLifecycleErrorResponse'
+        '501':
+          description: 当前平台客户端不支持该能力
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/items/{cookie_id}/{item_id}/stock":
+    get:
+      operationId: getApiV1ItemsBycookie_idByitem_idStock
+      summary: 读取当前用户闲鱼商品的库存（单规格数量或多规格各行库存，一次平台请求）
+      security: [{cookieAuth: []}]
+      parameters:
+        - name: cookie_id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: item_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: 商品当前库存
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemStockResponse'
+        '400':
+          description: 请求参数无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 账号不存在或不属于当前用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 账号凭证已变化
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 商品类目暂不支持网页端编辑，请在闲鱼 App 中修改
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '501':
+          description: 当前平台客户端不支持该能力
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 平台失败、要求安全验证或账号登录已失效（见 code）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      operationId: putApiV1ItemsBycookie_idByitem_idStock
+      summary: 修改当前用户闲鱼商品的库存（先读最新详情再提交，两次平台请求，失败不重试）
+      description: >
+        单规格提交 quantity（1 到 999999）与 expected_quantity；多规格提交全部规格行 skus
+        （每行 key、quantity 0 到 999999、expected_quantity，且至少一行大于 0）。
+        expected_quantity 与平台当前库存不一致时返回 409 item_stock_changed 且不提交。
+      security: [{cookieAuth: []}]
+      parameters:
+        - name: cookie_id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: item_id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemStockUpdateRequest'
+      responses:
+        '200':
+          description: 平台已修改库存且账号会话写回成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemStockUpdateResponse'
+        '400':
+          description: 请求参数无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 账号不存在或不属于当前用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 账号凭证已变化（account_credential_changed），或库存已在平台侧变化（item_stock_changed）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 商品类目暂不支持网页端编辑（item_edit_unsupported），请在闲鱼 App 中修改库存
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '501':
+          description: 当前平台客户端不支持该能力
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 平台失败、要求安全验证、账号登录已失效，或平台已修改但账号会话写回失败（platform_stock_updated_cookie_persist_failed）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   "/api/v1/items/{cookie_id}/{item_id}":
     delete:
       operationId: deleteApiV1ItemsBycookie_idByitem_id
@@ -3895,7 +4366,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -3992,7 +4463,7 @@ paths:
       parameters:
         - {name: cookie_id, in: path, required: true, schema: {type: string}}
         - {name: item_id, in: path, required: true, schema: {type: string}}
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -4010,7 +4481,7 @@ paths:
       parameters:
         - {name: cookie_id, in: path, required: true, schema: {type: string}}
         - {name: item_id, in: path, required: true, schema: {type: string}}
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -4143,7 +4614,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -4185,7 +4656,7 @@ paths:
     post:
       operationId: postApiV1ItemsGetAllFromAccount
       summary: postApiV1ItemsGetAllFromAccount
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -4227,7 +4698,7 @@ paths:
     post:
       operationId: postApiV1ItemsGetByPage
       summary: postApiV1ItemsGetByPage
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -4269,7 +4740,7 @@ paths:
     post:
       operationId: postApiV1ItemsPublish
       summary: postApiV1ItemsPublish
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -4723,11 +5194,145 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/library/product-template-imports":
+    post:
+      operationId: postApiV1LibraryProductTemplateImports
+      summary: 上传 Excel 表格与可选图片压缩包，预检导入商品模板
+      security: [{cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LibraryTemplateImportRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryTemplateImportPreviewResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/library/product-template-imports/{import_id}/commit":
+    post:
+      operationId: postApiV1LibraryProductTemplateImportsByimport_idCommit
+      summary: 继续导入预检通过的行，返回导入进度
+      parameters:
+          - name: import_id
+            in: path
+            required: true
+            schema:
+              type: string
+              maxLength: 64
+      security: [{cookieAuth: []}]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryTemplateImportProgressResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/library/product-template-imports/{import_id}":
+    delete:
+      operationId: deleteApiV1LibraryProductTemplateImportsByimport_id
+      summary: 取消导入并删除暂存，已创建的模板保留
+      parameters:
+          - name: import_id
+            in: path
+            required: true
+            schema:
+              type: string
+              maxLength: 64
+      security: [{cookieAuth: []}]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   "/api/v1/items/publish-batches":
     get:
       operationId: getApiV1ItemsPublishBatches
       summary: getApiV1ItemsPublishBatches
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       parameters:
         - name: limit
           in: query
@@ -4773,7 +5378,7 @@ paths:
     post:
       operationId: postApiV1ItemsPublishBatches
       summary: postApiV1ItemsPublishBatches
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -4910,7 +5515,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -4958,7 +5563,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -5006,7 +5611,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       x-contract-success-exception:
         kind: binary
       responses:
@@ -5057,7 +5662,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -5099,7 +5704,7 @@ paths:
     post:
       operationId: postApiV1ItemsPublishBatchesPreview
       summary: postApiV1ItemsPublishBatchesPreview
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -5147,7 +5752,7 @@ paths:
     post:
       operationId: postApiV1ItemsPublishCategoriesRecommend
       summary: postApiV1ItemsPublishCategoriesRecommend
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -5648,6 +6253,143 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/notifications/feishu-app/qr":
+    post:
+      operationId: postApiV1NotificationsFeishuAppQr
+      summary: 开始飞书应用扫码绑定
+      security: [{cookieAuth: []}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeishuAppBindingStartRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeishuAppBindingStartResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/notifications/feishu-app/qr/{session_id}":
+    get:
+      operationId: getApiV1NotificationsFeishuAppQrStatus
+      summary: 查询飞书应用扫码绑定状态
+      security: [{cookieAuth: []}]
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeishuAppBindingStatusResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/notifications/channels/{channel_id}/accounts":
+    put:
+      operationId: putApiV1NotificationsChannelsAccounts
+      summary: 整体替换通知渠道绑定的账号集合
+      description: 渠道侧绑定入口：account_ids 中的账号绑定到该渠道，其余账号解绑，空数组表示全部解绑；与账号管理里的“通知渠道绑定”读写同一份数据。渠道与账号必须属于当前用户，写入在一个事务内完成。
+      security: [{cookieAuth: []}]
+      parameters:
+        - name: channel_id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationChannelAccountsRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   "/api/v1/notifications/messages":
     get:
       operationId: getApiV1NotificationsMessages
@@ -5832,7 +6574,7 @@ paths:
     get:
       operationId: getApiV1Orders
       summary: getApiV1Orders
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       parameters:
         - name: cookie_id
           in: query
@@ -5948,7 +6690,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -6119,6 +6861,182 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/orders/{order_id}/adjust-price":
+    post:
+      operationId: postApiV1OrdersByorder_idAdjustPrice
+      summary: 未付款订单改价
+      description: 仅当前用户名下、本地状态为未付款（processing）的订单可改价；每次调用最多对应一次平台改价请求，不自动重试。
+      parameters:
+          - name: order_id
+            in: path
+            required: true
+            schema:
+              type: string
+      security: [{cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjustOrderPriceRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjustOrderPriceResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/orders/{order_id}/ownership-approval":
+    post:
+      operationId: postApiV1OrdersByorder_idOwnershipApproval
+      summary: 确认错绑订单改挂到真实卖家账号
+      description: 只记录确认，不请求平台；目标账号下次一键同步、平台已售列表确认这笔订单属于它时才执行迁移。迁移保留已发货标记，不会重复自动发货。重复确认覆盖旧确认。
+      parameters:
+          - name: order_id
+            in: path
+            required: true
+            schema:
+              type: string
+      security: [{cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderOwnershipApprovalRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderOwnershipApprovalResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: deleteApiV1OrdersByorder_idOwnershipApproval
+      summary: 撤销错绑订单的改挂确认
+      description: 没有确认时幂等成功。
+      parameters:
+          - name: order_id
+            in: path
+            required: true
+            schema:
+              type: string
+      security: [{cookieAuth: []}]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
           description: 统一错误响应
           content:
             application/json:
@@ -6708,7 +7626,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -6755,7 +7673,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -6808,7 +7726,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -6856,7 +7774,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -6903,7 +7821,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -6957,7 +7875,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -7010,7 +7928,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -7062,7 +7980,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -7116,7 +8034,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -7166,7 +8084,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -7223,7 +8141,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -7292,7 +8210,7 @@ paths:
             required: false
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -7333,7 +8251,7 @@ paths:
     post:
       operationId: postApiV1ReplyRulesGreetings
       summary: postApiV1ReplyRulesGreetings
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -7393,7 +8311,7 @@ paths:
             required: true
             schema:
               type: integer
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -7452,7 +8370,7 @@ paths:
             required: true
             schema:
               type: integer
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -7500,7 +8418,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -7542,7 +8460,7 @@ paths:
     get:
       operationId: getApiV1ReplyRulesItems
       summary: getApiV1ReplyRulesItems
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -7595,7 +8513,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -7647,7 +8565,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -7699,7 +8617,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -8067,6 +8985,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: AI 上游服务读取模型失败的统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   "/api/v1/settings/ai-test":
     post:
       operationId: postApiV1SettingsAiTest
@@ -8125,7 +9049,7 @@ paths:
     get:
       operationId: getApiV1SettingsAiReply
       summary: getApiV1SettingsAiReply
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -8173,7 +9097,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       responses:
         '200':
           description: 成功
@@ -8220,7 +9144,7 @@ paths:
             required: true
             schema:
               type: string
-      security: [{cookieAuth: []}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
       requestBody:
         required: true
         content:
@@ -8260,6 +9184,107 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: AI 议价与固定规则改价配置冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/settings/network-access":
+    get:
+      operationId: getApiV1SettingsNetworkAccess
+      summary: getApiV1SettingsNetworkAccess
+      security: [{cookieAuth: []}]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetworkAccessResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      operationId: putApiV1SettingsNetworkAccess
+      summary: putApiV1SettingsNetworkAccess
+      security: [{cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NetworkAccessUpdateRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetworkAccessResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 统一错误响应
           content:
             application/json:
               schema:
@@ -8844,6 +9869,10 @@ components:
       type: apiKey
       in: cookie
       name: session
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Ydisks API Token
   schemas:
     LiveLogLine:
       type: object
@@ -9094,7 +10123,7 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/NotificationUncertainOutboxItem'}}
     AutomationRunIssue:
       type: object
-      required: [id, cookie_id, order_id, trigger_type, error_message, issue_kind, allowed_resolutions, action_cursor, sent_count, updated_at]
+      required: [id, cookie_id, order_id, trigger_type, error_message, issue_kind, allowed_resolutions, action_cursor, sent_count, updated_at, rule_deleted]
       properties:
         id: {type: integer}
         cookie_id: {type: string}
@@ -9106,6 +10135,7 @@ components:
         action_cursor: {type: integer}
         sent_count: {type: integer}
         updated_at: {type: string}
+        rule_deleted: {type: boolean}
     DeferredAutomationIssue:
       type: object
       required: [id, cookie_id, trigger_type, error_message, attempt_count, updated_at]
@@ -9161,9 +10191,11 @@ components:
         delivery_count: {type: integer}
     AutomationTemplateBindingRequest:
       type: object
-      required: [key, card_id, delivery_count]
+      description: 变量键用 key 或 variable_key 给出（后者与读取接口一致），同时给出时必须相同。
+      required: [card_id, delivery_count]
       properties:
         key: {type: string}
+        variable_key: {type: string}
         card_id: {type: integer}
         delivery_count: {type: integer}
     AutomationActionRequest:
@@ -9378,6 +10410,7 @@ components:
         type: {type: string}
         image_url: {type: string}
         library_image_id: {type: integer, minimum: 0, description: 图片库图片主键；与 image_url 互斥，0 或省略表示未使用图片库}
+        notify_manual: {type: boolean, description: 命中本规则时是否通知人工客服并让会话进入人工介入暂停窗口；旧数据缺省为 false}
     KeywordTypedListResponse:
       type: array
       items: {$ref: '#/components/schemas/KeywordTypedResponse'}
@@ -9394,6 +10427,7 @@ components:
         type: {type: string}
         image_url: {type: string}
         library_image_id: {type: integer, minimum: 0, description: 图片库图片主键；与 image_url 互斥，0 或省略表示未使用图片库}
+        notify_manual: {type: boolean, default: false, description: 命中本规则时通知人工客服（通知类别 chat_manual_requested），并让会话进入人工介入暂停窗口；省略视为 false}
     DefaultReplyMapResponse:
       type: object
       additionalProperties:
@@ -9415,11 +10449,26 @@ components:
         endpoint_url: {type: string, maxLength: 2048}
         request_timeout_seconds: {type: integer, minimum: 0, maximum: 30}
         max_session_seconds: {type: integer, minimum: 0, maximum: 300}
+        order_context_enabled:
+          type: boolean
+          description: 是否在 message 事件中携带买家在当前商品下的本地订单阶段；省略时保留已保存的值。
+        protocol:
+          type: string
+          enum: [v1, openai, anthropic, dify, fastgpt]
+          description: 回复协议：v1 为项目自定义的 Agent 协议；openai、anthropic 直接调用大模型接口；dify、fastgpt 调用 Dify / FastGPT 工作流 Agent 平台（endpoint_url 为用户自定义的平台地址，令牌为应用 API Key，会话记忆由平台维护）。省略时保留已保存的值（新账号为 v1）。
+        model:
+          type: string
+          maxLength: 255
+          description: openai/anthropic 协议使用的模型标识；省略时保留已保存的值，v1 协议忽略。
+        system_prompt:
+          type: string
+          maxLength: 2000
+          description: openai/anthropic 协议使用的系统提示词，为空使用内置客服提示词；省略时保留已保存的值，v1 协议忽略。
         token:
           $ref: '#/components/schemas/AgentReplyTokenCommand'
     AgentReplySettingsResponse:
       type: object
-      required: [cookie_id, enabled, endpoint_url, token_configured, request_timeout_seconds, max_session_seconds]
+      required: [cookie_id, enabled, endpoint_url, token_configured, request_timeout_seconds, max_session_seconds, order_context_enabled, protocol, model, system_prompt]
       properties:
         cookie_id: {type: string}
         enabled: {type: boolean}
@@ -9427,12 +10476,18 @@ components:
         token_configured: {type: boolean}
         request_timeout_seconds: {type: integer}
         max_session_seconds: {type: integer}
+        order_context_enabled: {type: boolean}
+        protocol: {type: string, enum: [v1, openai, anthropic, dify, fastgpt]}
+        model: {type: string}
+        system_prompt: {type: string}
     AgentReplyTestRequest:
       type: object
       required: [endpoint_url]
       properties:
         endpoint_url: {type: string, maxLength: 2048}
         request_timeout_seconds: {type: integer, minimum: 0, maximum: 30}
+        protocol: {type: string, enum: [v1, openai, anthropic, dify, fastgpt], description: 待测试的协议；省略按 v1 处理。}
+        model: {type: string, maxLength: 255, description: openai/anthropic 协议待测试的模型标识。}
         token:
           $ref: '#/components/schemas/AgentReplyTokenCommand'
     AgentReplyTestResponse:
@@ -9487,7 +10542,7 @@ components:
       items: {$ref: '#/components/schemas/ItemReplyResponse'}
     AIReplySettingsResponse:
       type: object
-      required: [ai_enabled, auto_adjust_price_enabled, max_discount_percent, max_discount_amount, max_bargain_rounds, custom_prompts, ai_mode]
+      required: [ai_enabled, auto_adjust_price_enabled, max_discount_percent, max_discount_amount, max_bargain_rounds, custom_prompts, ai_mode, order_context_enabled, handoff_enabled]
       properties:
         cookie_id: {type: string}
         ai_enabled: {type: boolean}
@@ -9497,6 +10552,8 @@ components:
         max_bargain_rounds: {type: integer}
         custom_prompts: {type: string}
         ai_mode: {type: string, enum: [bargain_only, full_service]}
+        order_context_enabled: {type: boolean}
+        handoff_enabled: {type: boolean}
     AIReplySettingsUpdateRequest:
       type: object
       required: [ai_enabled, auto_adjust_price_enabled, max_discount_percent, max_discount_amount, max_bargain_rounds, custom_prompts]
@@ -9508,6 +10565,12 @@ components:
         max_bargain_rounds: {type: integer, minimum: 1, maximum: 10}
         custom_prompts: {type: string}
         ai_mode: {type: string, enum: [bargain_only, full_service]}
+        order_context_enabled:
+          type: boolean
+          description: 是否向 AI 提供买家在当前商品下的本地订单阶段；省略时保留已保存的值。
+        handoff_enabled:
+          type: boolean
+          description: AI 判断需要人工时是否发送“买家请求人工客服”通知并让会话进入人工介入暂停；省略时保留已保存的值。
     AIReplySettingsMapResponse:
       type: object
       additionalProperties:
@@ -9616,7 +10679,7 @@ components:
         price: {type: string}
         original_price: {type: string}
         quantity: {type: integer, minimum: 1}
-        postage_mode: {type: string}
+        postage_mode: {type: string, enum: [free, distance, fixed, none], description: "省略或为空按 free 处理；服务端也接受批量铺货使用的同义写法（如 包邮、free_shipping）"}
         postage: {type: string}
         location: {type: string}
         category_id: {type: string, description: 可选的闲鱼类目主键}
@@ -9994,6 +11057,43 @@ components:
         item_detail: {type: string}
         is_multi_spec: {type: boolean}
         multi_quantity_delivery: {type: boolean}
+    FeishuAppBindingStartRequest:
+      type: object
+      description: 扫码添加飞书机器人时提交的渠道表单，与链接添加共用名称、通知内容和启用状态。
+      properties:
+        name:
+          type: string
+          description: 渠道名称；省略或空白时使用默认名称。
+        event_types:
+          type: string
+          description: 订阅的事件类型 JSON 数组文本，格式与通知渠道保存接口一致；空字符串或省略表示接收全部事件。
+        enabled:
+          type: boolean
+          default: true
+          description: 绑定成功后渠道是否启用；省略时按 true 处理。
+        account_ids:
+          type: array
+          items: {type: string}
+          description: 绑定成功后渠道应绑定的账号标识；省略表示不改动现有绑定，空数组表示不绑定任何账号。
+    FeishuAppBindingStartResponse:
+      type: object
+      required: [session_id, qr_code_url, expires_in]
+      properties:
+        session_id: {type: string}
+        qr_code_url:
+          type: string
+          description: 可直接展示的飞书扫码绑定二维码 PNG data URL。
+        expires_in: {type: integer}
+    FeishuAppBindingStatusResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [waiting, success, expired, error]
+          description: 扫码绑定的当前阶段；success 时附带已创建或更新的通知渠道 ID。
+        message: {type: string}
+        channel_id: {type: integer}
     NotificationChannelResponse:
       type: object
       required: [id, name, type, enabled]
@@ -10036,6 +11136,14 @@ components:
           description: 仅更新已有邮件渠道的收件地址，保留所有 SMTP 配置；与 config 互斥，不可同时改变渠道类型。
         event_types: {type: string}
         enabled: {type: boolean}
+    NotificationChannelAccountsRequest:
+      type: object
+      required: [account_ids]
+      properties:
+        account_ids:
+          type: array
+          items: {type: string}
+          description: 该渠道应绑定的全部账号标识；空数组表示全部解绑。
     NotificationBindingRequest:
       type: object
       properties:
@@ -10164,7 +11272,7 @@ components:
           type: string
     AccountDetailResponse:
       type: object
-      required: [id, has_cookie, enabled, auto_confirm, auto_consign, auto_bargain, remark, pause_duration, paused_until, paused, show_browser, username, nickname, avatar_url, login_method, last_login_at, profile_error, auto_rate_enabled, rate_content, auto_polish_enabled, polish_time, last_rate_scan_at, last_polish_date, last_polish_at]
+      required: [id, has_cookie, enabled, auto_confirm, auto_consign, auto_bargain, auto_relist, consign_proof_mode, consign_proof_text, manual_takeover_minutes, manual_takeover_scope, reply_merge_seconds, remark, pause_duration, paused_until, paused, show_browser, username, nickname, avatar_url, login_method, last_login_at, profile_error, auto_rate_enabled, rate_content, auto_polish_enabled, polish_time, last_rate_scan_at, last_polish_date, last_polish_at]
       properties:
         id:
           type: string
@@ -10178,6 +11286,30 @@ components:
           type: boolean
         auto_bargain:
           type: boolean
+        auto_relist:
+          type: boolean
+          description: 商品售出后是否通过网页端编辑接口自动重新上架；默认关闭，不支持网页端编辑的类目不会上架。
+        consign_proof_mode:
+          type: string
+          enum: [delivery, fixed, none]
+          description: 确认发货携带凭证的模式：delivery 卡密/模板全文，fixed 固定文字，none 不携带。
+        consign_proof_text:
+          type: string
+          description: 固定文字模式下提交给平台的用户自填文字。
+        manual_takeover_minutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+          description: 人工回复买家后，该会话暂停自动回复的分钟数；0 表示关闭。
+        manual_takeover_scope:
+          type: string
+          enum: [ai, all]
+          description: 人工介入暂停范围：ai 只暂停外部 Agent 与 AI 回复，all 暂停全部自动回复。
+        reply_merge_seconds:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: 买家分段消息的合并等待秒数：买家最后一条消息之后安静这么久才开始生成 AI/Agent 回复，期间收到的消息会合并成一次请求。
         remark:
           type: string
         pause_duration:
@@ -10237,6 +11369,31 @@ components:
           type: boolean
         auto_bargain:
           type: boolean
+        auto_relist:
+          type: boolean
+          description: 商品售出后是否通过网页端编辑接口自动重新上架；默认关闭，不支持网页端编辑的类目不会上架。
+        consign_proof_mode:
+          type: string
+          enum: [delivery, fixed, none]
+          description: 确认发货携带凭证的模式；省略时保持原值。
+        consign_proof_text:
+          type: string
+          maxLength: 200
+          description: 固定文字模式的凭证文本；省略时保持原值，选择 fixed 时最终值不能为空。
+        manual_takeover_minutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+          description: 人工回复后会话暂停自动回复的分钟数（0 关闭）；省略时保持原值。
+        manual_takeover_scope:
+          type: string
+          enum: [ai, all]
+          description: 人工介入暂停范围（ai 只暂停 Agent 与 AI，all 暂停全部自动回复）；省略时保持原值。
+        reply_merge_seconds:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: 买家分段消息的合并等待秒数（1–10）；省略时保持原值。
         pause_duration:
           type: integer
           minimum: 0
@@ -10360,6 +11517,17 @@ components:
         updated_at:
           type: string
           format: date-time
+        verification_pending:
+          type: boolean
+          description: 定时续期被平台要求安全验证且尚未完成；管理页据此展示“完成安全验证”入口。
+    CredentialVerificationResponse:
+      type: object
+      required: [success, session_id]
+      properties:
+        success:
+          type: boolean
+        session_id:
+          type: string
     RuntimeStatusMap:
       type: object
       additionalProperties:
@@ -10372,6 +11540,10 @@ components:
           type: string
         api_key:
           type: string
+        protocol:
+          type: string
+          enum: [openai, anthropic]
+          description: 模型协议；省略时使用系统设置 ai_api_protocol（默认 openai）。
     AIModelsResponse:
       type: object
       required: [models]
@@ -10390,6 +11562,10 @@ components:
           type: string
         model:
           type: string
+        protocol:
+          type: string
+          enum: [openai, anthropic]
+          description: 模型协议；省略时使用系统设置 ai_api_protocol（默认 openai）。
     AIConnectionTestResponse:
       type: object
       required: [success, model, latency_ms, reply]
@@ -10427,6 +11603,19 @@ components:
           type: object
           additionalProperties:
             $ref: '#/components/schemas/SecretSettingChange'
+    NetworkAccessResponse:
+      type: object
+      required: [configurable, allow_lan_access, listen_addr, restart_required]
+      properties:
+        configurable: {type: boolean}
+        allow_lan_access: {type: boolean}
+        listen_addr: {type: string}
+        restart_required: {type: boolean}
+    NetworkAccessUpdateRequest:
+      type: object
+      required: [allow_lan_access]
+      properties:
+        allow_lan_access: {type: boolean}
     SystemSettingSingleUpdateRequest:
       type: object
       required: [value]
@@ -10663,6 +11852,26 @@ components:
         receiver_city: {type: string}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
+        ownership_approval: {$ref: '#/components/schemas/OrderOwnershipApproval'}
+    OrderOwnershipApproval:
+      type: object
+      description: 待执行的错绑订单改挂确认；只在订单详情中返回。
+      required: [order_id, target_cookie_id, approved_at]
+      properties:
+        order_id: {type: string}
+        target_cookie_id: {type: string, description: 用户确认的真实卖家账号}
+        approved_at: {type: integer, description: 确认时间，Unix 秒}
+    OrderOwnershipApprovalRequest:
+      type: object
+      required: [target_cookie_id]
+      properties:
+        target_cookie_id: {type: string, minLength: 1}
+    OrderOwnershipApprovalResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: {type: boolean}
+        data: {$ref: '#/components/schemas/OrderOwnershipApproval'}
     OrderListResponse:
       type: object
       required: [success, data, total, page, page_size, total_pages]
@@ -10786,12 +11995,27 @@ components:
         success: {type: boolean}
         job_id: {type: string}
         status: {type: string, enum: [cancelled]}
+    AdjustOrderPriceRequest:
+      type: object
+      required: [price]
+      properties:
+        price: {type: string, description: 改价后的订单总价，单位为元的十进制文本，最多两位小数且大于 0}
+    AdjustOrderPriceResponse:
+      type: object
+      required: [success, order_id, amount, status, message]
+      properties:
+        success: {type: boolean}
+        order_id: {type: string}
+        amount: {type: string, description: 改价后的订单金额，单位为元，固定两位小数}
+        status: {type: string, enum: [succeeded, local_sync_pending]}
+        message: {type: string}
     ManualShipRequest:
       type: object
       required: [order_ids, ship_mode]
       properties:
         order_ids: {type: array, items: {type: string}}
         ship_mode: {type: string, enum: [status_only, full_delivery]}
+        confirm_prior_delivery: {type: boolean, description: 完整发货时确认订单曾发过货（含改挂前其他账号发出的卡密）仍继续；未确认时这类订单返回 needs_confirmation 且不执行任何动作}
     OrderBatchResult:
       type: object
       required: [message]
@@ -11231,6 +12455,67 @@ components:
         poi_id: {type: string}
         poi_name: {type: string}
         province: {type: string}
+    LibraryTemplateImportRequest:
+      type: object
+      required: [file]
+      properties:
+        file: {type: string, format: binary}
+        images_zip: {type: string, format: binary}
+    LibraryTemplateImportPreviewRow:
+      type: object
+      required: [row_no, valid, name, title, price, image_count, remote_image_count, errors, warnings]
+      properties:
+        row_no: {type: integer}
+        valid: {type: boolean}
+        name: {type: string}
+        title: {type: string}
+        price: {type: string}
+        image_count: {type: integer}
+        remote_image_count: {type: integer}
+        errors:
+          type: array
+          items: {type: string}
+        warnings:
+          type: array
+          items: {type: string}
+    LibraryTemplateImportPreviewResponse:
+      type: object
+      required: [import_id, total, valid, invalid, remote_images, rows]
+      properties:
+        import_id: {type: string}
+        total: {type: integer}
+        valid: {type: integer}
+        invalid: {type: integer}
+        remote_images: {type: integer}
+        rows:
+          type: array
+          items: {$ref: '#/components/schemas/LibraryTemplateImportPreviewRow'}
+    LibraryTemplateImportProgressRow:
+      type: object
+      required: [row_no, status, template_id, errors]
+      properties:
+        row_no: {type: integer}
+        status: {type: string, enum: [invalid, pending, created, failed]}
+        template_id: {type: integer, format: int64}
+        errors:
+          type: array
+          items: {type: string}
+    LibraryTemplateImportProgressResponse:
+      type: object
+      required: [import_id, done, created, failed, pending, invalid, created_template_ids, rows]
+      properties:
+        import_id: {type: string}
+        done: {type: boolean}
+        created: {type: integer}
+        failed: {type: integer}
+        pending: {type: integer}
+        invalid: {type: integer}
+        created_template_ids:
+          type: array
+          items: {type: integer, format: int64}
+        rows:
+          type: array
+          items: {$ref: '#/components/schemas/LibraryTemplateImportProgressRow'}
     LibraryTemplatePublishRequest:
       type: object
       required: [template_ids, cookie_ids]
@@ -11243,6 +12528,196 @@ components:
           items: {type: string}
         location: {$ref: '#/components/schemas/LibraryTemplateLocation'}
         publish_interval_seconds: {type: integer, minimum: 0, maximum: 3600}
+    ItemPlatformLifecycleResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: {type: boolean}
+        data:
+          type: object
+          required: [item_id, status, message, cookie_persisted]
+          properties:
+            item_id: {type: string}
+            status: {type: string, enum: [off_sale]}
+            message: {type: string}
+            cookie_persisted: {type: boolean}
+    ItemPlatformLifecycleErrorResponse:
+      type: object
+      description: >
+        统一 code/message 错误 envelope。平台下架成功但本地 Cookie 写回失败时，
+        code 为 platform_unpublished_cookie_persist_failed，并在 details 中返回可恢复状态。
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        request_id: {type: string}
+        details:
+          type: object
+          properties:
+            item_id: {type: string}
+            status: {type: string, enum: [off_sale]}
+            platform_success: {type: boolean}
+            cookie_persisted: {type: boolean}
+          additionalProperties: true
+      additionalProperties: true
+    ItemStockResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: {type: boolean}
+        data:
+          type: object
+          required: [item_id, multi_spec, quantity, skus]
+          properties:
+            item_id: {type: string}
+            multi_spec: {type: boolean}
+            quantity:
+              type: integer
+              description: 单规格商品库存；多规格商品为各规格库存之和
+            skus:
+              type: array
+              description: 多规格商品的规格行，单规格商品为空数组
+              items:
+                type: object
+                required: [key, label, price_cents, quantity]
+                properties:
+                  key: {type: string}
+                  label: {type: string}
+                  price_cents: {type: integer, format: int64}
+                  quantity: {type: integer}
+    ItemStockUpdateRequest:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 999999
+          description: 单规格商品的新库存
+        expected_quantity:
+          type: integer
+          minimum: 0
+          description: 单规格商品用户看到的原库存
+        skus:
+          type: array
+          description: 多规格商品的全部规格行；非空表示按多规格处理
+          items:
+            type: object
+            required: [key, quantity, expected_quantity]
+            properties:
+              key: {type: string}
+              quantity: {type: integer, minimum: 0, maximum: 999999}
+              expected_quantity: {type: integer, minimum: 0}
+    ItemStockUpdateResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: {type: boolean}
+        data:
+          type: object
+          required: [item_id, message, cookie_persisted]
+          properties:
+            item_id: {type: string}
+            message: {type: string}
+            cookie_persisted: {type: boolean}
+    ChatManualTakeoverUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        manual_takeover_minutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+          description: 人工回复后会话暂停自动回复的分钟数；0 表示关闭。
+        manual_takeover_scope:
+          type: string
+          enum: [ai, all]
+          description: ai 只暂停 Agent 与 AI，all 暂停全部自动回复。
+        reply_merge_seconds:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: 买家分段消息的合并等待秒数（1–10）。
+    ChatManualTakeoverSettingsResponse:
+      type: object
+      required: [success, manual_takeover_minutes, manual_takeover_scope, reply_merge_seconds]
+      properties:
+        success: {type: boolean}
+        manual_takeover_minutes: {type: integer}
+        manual_takeover_scope: {type: string, enum: [ai, all]}
+        reply_merge_seconds: {type: integer, minimum: 1, maximum: 10}
+    APIAccessTokenCreateRequest:
+      type: object
+      required: [name, scopes]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 64}
+        scopes:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [accounts:read, items:read, items:publish, items:unpublish, orders:read, chat:read, chat:send, chat:takeover, replies:manage, automation:read, automation:manage]
+        expires_in_days: {type: integer, minimum: 1, maximum: 365, default: 90}
+        write_limit_per_hour: {type: integer, minimum: 0, maximum: 3600, description: 每小时写请求上限；0 或省略使用默认值 60}
+    APIAccessTokenAuditEntry:
+      type: object
+      required: [id, method, path, status, created_at]
+      properties:
+        id: {type: integer, format: int64}
+        method: {type: string}
+        path: {type: string}
+        status: {type: integer, description: 响应状态码；0 表示结果未知}
+        created_at: {type: integer, format: int64}
+    APIAccessTokenAuditResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: {type: boolean}
+        data:
+          type: array
+          items: {$ref: '#/components/schemas/APIAccessTokenAuditEntry'}
+    APITokenInfoResponse:
+      type: object
+      required: [success, prefix, scopes, write_limit_per_hour]
+      properties:
+        success: {type: boolean}
+        prefix: {type: string}
+        scopes:
+          type: array
+          items: {type: string}
+        write_limit_per_hour: {type: integer, description: 0 表示不限}
+    APIAccessTokenSummary:
+      type: object
+      required: [id, name, prefix, scopes, created_at, expires_at, last_used_at, revoked_at, write_limit_per_hour]
+      properties:
+        write_limit_per_hour: {type: integer, description: 每小时写请求上限；0 表示不限（仅升级前签发的令牌）}
+        id: {type: string}
+        name: {type: string}
+        prefix: {type: string}
+        scopes:
+          type: array
+          items:
+            type: string
+            enum: [accounts:read, items:read, items:publish, items:unpublish, orders:read, chat:read, chat:send, chat:takeover, replies:manage, automation:read, automation:manage]
+        created_at: {type: integer, format: int64}
+        expires_at: {type: integer, format: int64}
+        last_used_at: {type: integer, format: int64}
+        revoked_at: {type: integer, format: int64}
+    APIAccessTokenListResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: {type: boolean}
+        data:
+          type: array
+          items: {$ref: '#/components/schemas/APIAccessTokenSummary'}
+    APIAccessTokenCreatedResponse:
+      type: object
+      required: [success, token, data]
+      properties:
+        success: {type: boolean}
+        token: {type: string, description: 明文只在创建响应中展示一次}
+        data: {$ref: '#/components/schemas/APIAccessTokenSummary'}
     ErrorResponse:
       type: object
       required: [code, message]

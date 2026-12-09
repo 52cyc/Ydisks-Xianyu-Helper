@@ -14,7 +14,7 @@ WHERE rule_row.deleted_at IS NULL
     SELECT 1
     FROM automation_rule_actions AS action
     WHERE action.rule_id = rule_row.id
-      AND action.enabled = TRUE
+      AND action.enabled = 1
       AND action.action_type = 'send_card'
       AND CASE
         WHEN BTRIM(action.config_json) LIKE '{%'

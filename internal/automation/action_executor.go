@@ -140,9 +140,15 @@ func (e *automationActionExecutor) executeActionWithProof(ctx context.Context, t
 	case ActionSendTemplate:
 		// result 保存模板消息已发送数量和按实际发送顺序拼接的确认发货凭证。
 		return e.sendTemplate(ctx, task, action)
-	case ActionSendText:
-		// text 是渲染后的文字动作内容。
+	case ActionSendText, ActionSendReviewCopy:
+		// text 是渲染后的文字动作内容；好评文案动作使用运行开始前已确定的文案，不再次渲染。
 		text := renderTemplate(action.MessageTemplate, task)
+		if action.ActionType == ActionSendReviewCopy {
+			text = rawReviewCopy(task)
+			if strings.TrimSpace(text) == "" {
+				return actionExecutionResult{}, fmt.Errorf("%w: 好评文案尚未确定", ErrMessageNotSent)
+			}
+		}
 		if strings.TrimSpace(text) == "" {
 			return actionExecutionResult{}, nil
 		}
@@ -168,7 +174,8 @@ func (e *automationActionExecutor) confirmShipment(ctx context.Context, task Tas
 	return e.confirmShipmentWithProof(ctx, task, shipmentDeliveryProof{})
 }
 
-// confirmShipmentWithProof 使用已成功投递的凭证确认订单发货；会话恢复重试沿用同一份短暂凭证。
+// confirmShipmentWithProof 按账号确认发货凭证设置（卡密/模板全文、固定文字或不携带）从已投递凭证得出提交内容并确认订单发货；
+// 会话恢复重试沿用同一份提交内容，proof 本身不被修改。
 func (e *automationActionExecutor) confirmShipmentWithProof(ctx context.Context, task Task, proof shipmentDeliveryProof) error {
 	// executionErr 在平台副作用前拒绝已取消或失去数据库执行权的旧动作。
 	if executionErr := checkRunExecution(ctx); executionErr != nil {
@@ -186,7 +193,12 @@ func (e *automationActionExecutor) confirmShipmentWithProof(ctx context.Context,
 	if !enabled && !task.ForceConfirmShipment {
 		return nil
 	}
-	return e.confirmShipmentAttempt(ctx, task, proof, true)
+	// proofSetting 是账号确认发货凭证设置；settingErr 表示读取失败，此时尚未调用平台，按未执行返回。
+	proofSetting, settingErr := e.store.Cookies.GetConsignProofSetting(ctx, task.AccountID)
+	if settingErr != nil {
+		return fmt.Errorf("读取确认发货凭证设置: %w", settingErr)
+	}
+	return e.confirmShipmentAttempt(ctx, task, resolveConsignProof(proofSetting, proof), true)
 }
 
 // confirmShipmentAttempt 使用凭证快照调用 Consign，并以指纹条件写回 Cookie；远端成功但订单事实落库失败时创建可重试补偿记录。
